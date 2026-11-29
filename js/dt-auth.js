@@ -1,71 +1,79 @@
 /* =====================================================================
-   dt-auth.js — ĐĂNG NHẬP VÀ QUẢN LÝ TÀI KHOẢN
-   ---------------------------------------------------------------------
-   Dùng Firebase Authentication (miễn phí) để giữ mật khẩu.
-   - Mật khẩu được Firebase băm và cất riêng, KHÔNG nằm trong Firestore.
-   - Học sinh đăng nhập bằng "tên tài khoản" (vd: dv10a1_01). Bên dưới,
-     hệ thống tự đổi thành dạng email: dv10a1_01@doantruong.local
-     vì Firebase chỉ nhận đăng nhập bằng email.
-   - Hồ sơ (vai trò, lớp, họ tên) nằm ở bảng users/{uid} trong Firestore.
-
-   Mọi hàm ở đây gọi qua window.DT (do index.html chia sẻ ra), ví dụ:
-   DT.S là trạng thái chung, DT.toast() hiện thông báo.
+   dt-auth.js — ĐĂNG NHẬP, ĐỔI MẬT KHẨU LẦN ĐẦU & CẤP LẠI MẬT KHẨU
    ===================================================================== */
 (function () {
   "use strict";
 
-  // Đuôi email ảo. Không gửi thư tới địa chỉ này.
   const DUOI_EMAIL = "@doantruong.local";
   const VAI_TRO_HOP_LE = ["admin", "codo", "bithu", "gvcn", "member"];
 
   const emailCua = (tenTk) => String(tenTk || "").trim().toLowerCase() + DUOI_EMAIL;
   const tenHopLe = (tenTk) => /^[a-z0-9_.-]{3,32}$/.test(tenTk);
 
-  // Đổi mã lỗi Firebase sang câu tiếng Việt dễ hiểu
   function loiTiengViet(err) {
     const ma = (err && err.code) || "";
     const bang = {
       "auth/invalid-credential": "Sai tên tài khoản hoặc mật khẩu.",
-      "auth/wrong-password": "Sai tên tài khoản hoặc mật khẩu.",
-      "auth/user-not-found": "Sai tên tài khoản hoặc mật khẩu.",
+      "auth/wrong-password": "Mật khẩu cũ không chính xác.",
+      "auth/user-not-found": "Không tìm thấy tài khoản này.",
       "auth/invalid-email": "Tên tài khoản chỉ gồm chữ thường, số, dấu _ . -",
-      "auth/too-many-requests": "Đăng nhập sai quá nhiều lần. Đợi vài phút rồi thử lại.",
-      "auth/email-already-in-use": "Tên tài khoản này đã có.",
-      "auth/weak-password": "Mật khẩu cần ít nhất 6 ký tự.",
+      "auth/too-many-requests": "Thao tác sai quá nhiều lần. Đợi vài phút rồi thử lại.",
+      "auth/email-already-in-use": "Tên tài khoản này đã tồn tại.",
+      "auth/weak-password": "Mật khẩu mới cần ít nhất 6 ký tự.",
+      "auth/requires-recent-login": "Phiên đăng nhập đã lâu, vui lòng đăng xuất và đăng nhập lại trước khi đổi mật khẩu.",
       "auth/network-request-failed": "Mất kết nối mạng.",
-      "permission-denied": "Bạn không có quyền làm việc này.",
+      "permission-denied": "Bạn không có quyền thực hiện thao tác này.",
     };
-    return bang[ma] || "Có lỗi: " + (err && err.message ? err.message : ma);
+    return bang[ma] || (err && err.message ? err.message : "Có lỗi xảy ra: " + ma);
   }
 
-  /* ---------------- ĐĂNG NHẬP, ĐĂNG XUẤT ---------------- */
+  /* ---------------- ĐĂNG NHẬP & THEO DÕI PHIÊN ---------------- */
+
+  async function layEmailDangNhap(ten) {
+    try {
+      const snap = await firebase.firestore().doc("authAlias/" + ten).get();
+      if (snap.exists && snap.data().authEmail) return snap.data().authEmail;
+    } catch (_) {}
+    return emailCua(ten);
+  }
 
   async function dangNhap(tenTk, matKhau) {
     const ten = String(tenTk || "").trim().toLowerCase();
     if (!tenHopLe(ten)) throw { code: "auth/invalid-email" };
-    await firebase.auth().signInWithEmailAndPassword(emailCua(ten), String(matKhau || ""));
-    // Phần còn lại (đọc hồ sơ, vẽ lại trang) do theoDoiPhien() xử lý.
+    const email = await layEmailDangNhap(ten);
+    await firebase.auth().signInWithEmailAndPassword(email, String(matKhau || ""));
   }
 
   function dangXuat() {
     return firebase.auth().signOut();
   }
 
-  // Chạy một lần khi mở trang: mỗi khi trạng thái đăng nhập đổi,
-  // đọc hồ sơ users/{uid} rồi báo cho index.html qua hàm khiDoi(hoSo).
   function theoDoiPhien(khiDoi) {
     firebase.auth().onAuthStateChanged(async (nguoiDung) => {
       if (!nguoiDung) { khiDoi(null); return; }
       try {
-        const snap = await firebase.firestore().doc("users/" + nguoiDung.uid).get();
+        const db = firebase.firestore();
+        let snap = await db.doc("users/" + nguoiDung.uid).get();
+
+        // Nếu tài khoản vừa được Admin cấp lại mật khẩu qua authAlias, liên kết về hồ sơ gốc
+        if (!snap.exists && nguoiDung.email) {
+          const tenTuEmail = nguoiDung.email.split("@")[0].split(".r")[0];
+          const aliasSnap = await db.doc("authAlias/" + tenTuEmail).get();
+          if (aliasSnap.exists && aliasSnap.data().hoSoUid) {
+            snap = await db.doc("users/" + aliasSnap.data().hoSoUid).get();
+          }
+        }
+
         if (!snap.exists) {
           DT.toast("Tài khoản chưa có hồ sơ. Nhờ Ban Chấp hành kiểm tra.");
-          await dangXuat(); return;
+          await dangXuat();
+          return;
         }
-        const hs = Object.assign({ id: nguoiDung.uid }, snap.data());
+        const hs = Object.assign({ id: snap.id, authUid: nguoiDung.uid }, snap.data());
         if (hs.khoa) {
           DT.toast("Tài khoản đang bị khóa. Liên hệ Ban Chấp hành.");
-          await dangXuat(); return;
+          await dangXuat();
+          return;
         }
         khiDoi(hs);
       } catch (e) {
@@ -75,18 +83,131 @@
     });
   }
 
-  /* ---------------- TẠO TÀI KHOẢN (CHỈ BAN CHẤP HÀNH) ----------------
-     Vấn đề: hàm tạo tài khoản của Firebase sẽ tự đăng nhập luôn vào
-     tài khoản mới, làm Admin bị đăng xuất.
-     Cách giải: mở một "app phụ" riêng chỉ để tạo tài khoản. Admin vẫn
-     đăng nhập ở app chính.                                              */
+  /* ---------------- LUỒNG 1: ĐỔI MẬT KHẨU LẦN ĐẦU ---------------- */
+
+  async function doiMatKhauLanDau(hoSoId, matKhauMoi, xacNhanMk) {
+    const mk = String(matKhauMoi || "");
+    if (mk.length < 6) throw { code: "auth/weak-password" };
+    if (mk !== String(xacNhanMk || "")) throw { message: "Mật khẩu xác nhận không khớp." };
+
+    const user = firebase.auth().currentUser;
+    if (!user) throw { message: "Phiên đăng nhập đã hết hạn." };
+
+    await user.updatePassword(mk);
+    await DT.db.doc("users/" + hoSoId).update({ doiMatKhauLanDau: false });
+  }
+
+  // Chỉ dành cho tài khoản Admin nếu muốn bỏ qua bước đổi mật khẩu lần đầu
+  async function boQuaDoiMatKhauLanDau(hoSoId) {
+    await DT.db.doc("users/" + hoSoId).update({ doiMatKhauLanDau: false });
+  }
+
+  /* ---------------- LUỒNG 2: ĐỔI MẬT KHẨU CHỦ ĐỘNG (CÓ MK CŨ) ---------------- */
+
+  async function doiMatKhauChuDong(matKhauCu, matKhauMoi, xacNhanMk) {
+    const cu = String(matKhauCu || "");
+    const moi = String(matKhauMoi || "");
+    if (!cu) throw { message: "Vui lòng nhập mật khẩu cũ." };
+    if (moi.length < 6) throw { code: "auth/weak-password" };
+    if (moi === cu) throw { message: "Mật khẩu mới không được trùng với mật khẩu cũ." };
+    if (moi !== String(xacNhanMk || "")) throw { message: "Mật khẩu mới nhập lại không khớp." };
+
+    const user = firebase.auth().currentUser;
+    if (!user || !user.email) throw { message: "Bạn chưa đăng nhập." };
+
+    // Xác thực lại mật khẩu cũ trên máy chủ Firebase
+    const cred = firebase.auth.EmailAuthProvider.credential(user.email, cu);
+    await user.reauthenticateWithCredential(cred);
+
+    // Đúng mật khẩu cũ mới cho phép cập nhật mật khẩu mới
+    await user.updatePassword(moi);
+  }
+
+  /* ---------------- LUỒNG 3: QUÊN MẬT KHẨU & ADMIN CẤP LẠI ---------------- */
+
+  async function guiYeuCauQuenMatKhau({ username, hoTen, lop }) {
+    const ten = String(username || "").trim().toLowerCase();
+    const tenDayDu = String(hoTen || "").trim();
+    const tenLop = String(lop || "").trim().toUpperCase();
+
+    if (!tenHopLe(ten)) throw { message: "Tên đăng nhập không hợp lệ (3-32 ký tự chữ thường, số, _ . -)." };
+    if (tenDayDu.length < 2) throw { message: "Vui lòng nhập họ và tên để Admin xác minh." };
+
+    await DT.db.collection("quenMatKhau").add({
+      username: ten,
+      hoTen: tenDayDu,
+      lop: tenLop,
+      trangThai: "cho",
+      taoLuc: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+  }
+
+  function matKhauNgauNhien() {
+    const kyTu = "abcdefghjkmnpqrstuvwxyz23456789";
+    let s = "";
+    const a = new Uint32Array(8);
+    crypto.getRandomValues(a);
+    a.forEach((x) => (s += kyTu[x % kyTu.length]));
+    return s;
+  }
+
+  // Admin cấp lại mật khẩu mới cho tài khoản (tự động bật lại doiMatKhauLanDau = true)
+  async function adminCapLaiMatKhau(userDoc, reqId, matKhauTuyChon) {
+    if (!userDoc || !userDoc.username) throw { message: "Không tìm thấy hồ sơ tài khoản này trong hệ thống." };
+    const ten = String(userDoc.username).trim().toLowerCase();
+    const mkTam = matKhauTuyChon && String(matKhauTuyChon).trim().length >= 6
+      ? String(matKhauTuyChon).trim()
+      : matKhauNgauNhien();
+
+    // Tạo thông tin đăng nhập mới trên Auth phụ để không làm Admin bị đăng xuất
+    const authPhu = layAppPhu().auth();
+    const emailMoi = `${ten}.r${Date.now().toString(36)}${DUOI_EMAIL}`;
+    const kq = await authPhu.createUserWithEmailAndPassword(emailMoi, mkTam);
+    await authPhu.signOut();
+
+    const nowIso = new Date().toISOString();
+    // Cập nhật bảng ánh xạ đăng nhập
+    await DT.db.doc("authAlias/" + ten).set({
+      authEmail: emailMoi,
+      hoSoUid: userDoc.id,
+      authUidMoi: kq.user.uid,
+      capNhatLuc: nowIso,
+    });
+
+    // Bắt buộc người dùng đổi mật khẩu ngay ở lần đăng nhập kế tiếp
+    await DT.db.doc("users/" + userDoc.id).update({
+      doiMatKhauLanDau: true,
+      capLaiLuc: nowIso,
+    });
+
+    // Đánh dấu yêu cầu quên mật khẩu đã được xử lý (nếu bấm từ danh sách thông báo)
+    if (reqId) {
+      await DT.db.doc("quenMatKhau/" + reqId).update({
+        trangThai: "da_cap",
+        xuLyLuc: nowIso,
+        xuLyBoi: DT.S.me || "admin",
+      });
+    }
+
+    return { username: ten, matKhauTam: mkTam };
+  }
+
+  async function tuChoiYeuCauQuenMatKhau(reqId) {
+    await DT.db.doc("quenMatKhau/" + reqId).update({
+      trangThai: "tu_choi",
+      xuLyLuc: new Date().toISOString(),
+      xuLyBoi: DT.S.me || "admin",
+    });
+  }
+
+  /* ---------------- TẠO TÀI KHOẢN & MIGRATION DATABASE ---------------- */
+
   let appPhu = null;
   function layAppPhu() {
     if (!appPhu) appPhu = firebase.initializeApp(DT.firebaseConfig, "tao-tai-khoan");
     return appPhu;
   }
 
-  // tk = {username, password, role, lop, hoTen}
   async function taoTaiKhoan(tk) {
     const ten = String(tk.username || "").trim().toLowerCase();
     const role = VAI_TRO_HOP_LE.includes(tk.role) ? tk.role : "member";
@@ -100,12 +221,15 @@
     const uid = kq.user.uid;
     await authPhu.signOut();
 
-    // Ghi hồ sơ bằng app chính (Admin đang đăng nhập) để luật bảo mật cho phép.
     const hoSo = {
-      username: ten, role, lop,
+      username: ten,
+      role,
+      lop,
       hoTen: String(tk.hoTen || "").trim(),
-      dongYNghienCuu: false,   // BCH bật sau khi đã thu phiếu đồng ý của phụ huynh
+      dongYNghienCuu: false,
       khoa: false,
+      // Tài khoản thường bắt buộc đổi mật khẩu lần đầu; Admin mặc định false (hoặc tùy chọn)
+      doiMatKhauLanDau: role !== "admin",
       taoLuc: new Date().toISOString(),
     };
     await DT.db.doc("users/" + uid).set(hoSo);
@@ -115,7 +239,23 @@
     return uid;
   }
 
-  // Tạo nhiều tài khoản từ các dòng Excel: [tên, mật khẩu, vai trò, lớp, họ tên]
+  // Hàm cập nhật dữ liệu hàng loạt trên Firestore cho các tài khoản cũ
+  async function capNhatDatabaseMatKhau() {
+    const snap = await DT.db.collection("users").get();
+    let daCapNhat = 0;
+    const batch = DT.db.batch();
+    snap.forEach((doc) => {
+      const d = doc.data();
+      if (typeof d.doiMatKhauLanDau !== "boolean") {
+        const laQuanTri = ["admin", "owner", "bch"].includes(d.role);
+        batch.update(doc.ref, { doiMatKhauLanDau: !laQuanTri });
+        daCapNhat++;
+      }
+    });
+    if (daCapNhat > 0) await batch.commit();
+    return { tong: snap.size, daCapNhat };
+  }
+
   function chuanHoaVaiTro(chu) {
     const s = String(chu || "").toLowerCase();
     if (s.includes("admin") || s.includes("bch")) return "admin";
@@ -124,52 +264,31 @@
     if (s.includes("giáo viên") || s.includes("gvcn")) return "gvcn";
     return "member";
   }
+
   async function taoTuExcel(cacDong, baoTienDo) {
-    let ok = 0; const loi = [];
+    let ok = 0;
+    const loi = [];
     for (let i = 0; i < cacDong.length; i++) {
       const r = cacDong[i] || [];
       const tk = {
-        username: r[0], password: String(r[1] || "").trim(), role: chuanHoaVaiTro(r[2]),
-        lop: String(r[3] || "").trim() === "-" ? "" : r[3], hoTen: r[4],
+        username: r[0],
+        password: String(r[1] || "").trim(),
+        role: chuanHoaVaiTro(r[2]),
+        lop: String(r[3] || "").trim() === "-" ? "" : r[3],
+        hoTen: r[4],
       };
       if (!tk.username) continue;
-      try { await taoTaiKhoan(tk); ok++; }
-      catch (e) { loi.push("Dòng " + (i + 2) + " (" + tk.username + "): " + loiTiengViet(e)); }
+      try {
+        await taoTaiKhoan(tk);
+        ok++;
+      } catch (e) {
+        loi.push("Dòng " + (i + 2) + " (" + tk.username + "): " + loiTiengViet(e));
+      }
       if (baoTienDo) baoTienDo(i + 1, cacDong.length);
     }
     return { ok, loi };
   }
 
-  /* ---------------- CHUYỂN TÀI KHOẢN CŨ ----------------
-     Bản cũ lưu mật khẩu thẳng trong bảng users (ai cũng đọc được).
-     Hàm này tạo lại từng tài khoản trên Firebase Authentication rồi xóa
-     bản ghi cũ có mật khẩu. Mật khẩu dưới 6 ký tự được cấp mới.
-     Trả về danh sách để BCH tải về, phát lại cho từng người.          */
-  function matKhauNgauNhien() {
-    const kyTu = "abcdefghjkmnpqrstuvwxyz23456789";
-    let s = ""; const a = new Uint32Array(8); crypto.getRandomValues(a);
-    a.forEach((x) => (s += kyTu[x % kyTu.length]));
-    return s;
-  }
-  async function chuyenTaiKhoanCu() {
-    const cu = (DT.S.users || []).filter((u) => "password" in u);
-    const ketQua = [];
-    for (const u of cu) {
-      const mk = String(u.password || "").length >= 6 ? String(u.password) : matKhauNgauNhien();
-      try {
-        await taoTaiKhoan({ username: u.username, password: mk, role: u.role === "owner" || u.role === "bch" ? "admin" : u.role, lop: u.lop, hoTen: u.hoTen });
-        await DT.db.doc("users/" + u.id).delete();
-        if (u.role === "bithu" || u.role === "gvcn") await DT.db.doc("vaitro/" + u.id).delete().catch(() => {});
-        ketQua.push([u.username, mk, mk === String(u.password) ? "Giữ mật khẩu cũ" : "Mật khẩu mới"]);
-      } catch (e) {
-        ketQua.push([u.username, "", loiTiengViet(e)]);
-      }
-    }
-    return ketQua;
-  }
-
-  // Khóa / mở khóa tài khoản (không xóa được tài khoản người khác từ trình duyệt;
-  // muốn xóa hẳn thì vào Firebase Console > Authentication).
   function datKhoa(uid, khoa) {
     return DT.db.doc("users/" + uid).update({ khoa: !!khoa });
   }
@@ -178,5 +297,22 @@
     return DT.db.doc("users/" + uid).update({ dongYNghienCuu: !!dongY });
   }
 
-  window.DTAuth = { dangNhap, dangXuat, theoDoiPhien, taoTaiKhoan, taoTuExcel, chuyenTaiKhoanCu, datKhoa, datDongY, loiTiengViet, emailCua };
+  window.DTAuth = {
+    dangNhap,
+    dangXuat,
+    theoDoiPhien,
+    doiMatKhauLanDau,
+    boQuaDoiMatKhauLanDau,
+    doiMatKhauChuDong,
+    guiYeuCauQuenMatKhau,
+    adminCapLaiMatKhau,
+    tuChoiYeuCauQuenMatKhau,
+    capNhatDatabaseMatKhau,
+    taoTaiKhoan,
+    taoTuExcel,
+    datKhoa,
+    datDongY,
+    loiTiengViet,
+    emailCua,
+  };
 })();
