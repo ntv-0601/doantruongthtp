@@ -2124,5 +2124,35 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
 });
 })();
 </script>
+  <script>
+(function(){
+  const wrap = document.getElementById("nav-wrap");
+  const btn = document.getElementById("nav-toggle");
+  const nav = document.getElementById("main-nav");
+  if (!wrap || !btn || !nav) return;
+
+  function setOpen(state){
+    wrap.classList.toggle("open", state);
+    btn.setAttribute("aria-expanded", String(state));
+  }
+
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setOpen(!wrap.classList.contains("open"));
+  });
+
+  nav.addEventListener("click", (e) => {
+    if (e.target.closest("a")) setOpen(false);
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!wrap.contains(e.target)) setOpen(false);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") setOpen(false);
+  });
+})();
+</script>
 </body>
 </html>
