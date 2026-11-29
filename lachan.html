@@ -1,0 +1,726 @@
+<title>Lá Chắn Số 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&family=Chakra+Petch:wght@600;700&display=swap">
+<style>
+/* Bố cục: màn chơi 3D toàn màn hình, HUD bám 4 góc, lớp phủ ở giữa. Một giao diện tối duy nhất (phòng máy chủ ban đêm). */
+:root{
+  --bg:#07111f; --panel:rgba(9,22,40,.86); --line:#1f3a5c; --fg:#e8f1ff; --muted:#8fa6c4;
+  --cyan:#3fd6ff; --amber:#ffc24a; --red:#ff4d6a; --green:#4ee39a;
+  --f-disp:"Chakra Petch","Segoe UI",system-ui,sans-serif; --f-body:"Be Vietnam Pro","Segoe UI",system-ui,sans-serif;
+  color-scheme:dark;
+}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--fg);font-family:var(--f-body);-webkit-user-select:none;user-select:none;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;z-index:5;pointer-events:none}
+.tl{top:calc(10px + env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:6px}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:600;display:flex;gap:6px;align-items:center;width:max-content}
+.chip b{font-family:var(--f-disp);font-size:16px;color:var(--cyan);font-variant-numeric:tabular-nums}
+.chip.timer b{color:var(--amber)}
+.buffs{display:flex;gap:5px;flex-wrap:wrap;max-width:60vw}
+.buff{font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid;background:var(--panel)}
+.tr{top:calc(10px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));width:190px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.tr h3{margin:0 0 6px;font:700 12px var(--f-disp);letter-spacing:.12em;color:var(--muted)}
+.lb-row{display:flex;justify-content:space-between;font-size:12.5px;padding:2px 0;font-variant-numeric:tabular-nums}
+.lb-row.me{color:var(--amber);font-weight:800}
+#radar{position:fixed;z-index:5;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:130px;height:130px;border-radius:50%;border:1px solid var(--line);background:rgba(7,17,31,.8);pointer-events:none}
+#feed{position:fixed;z-index:5;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(150px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:4px;pointer-events:none;max-width:min(70vw,380px)}
+.fi{background:var(--panel);border-left:3px solid var(--cyan);padding:4px 8px;font-size:12px;border-radius:4px;animation:fade 6s forwards}
+.fi.bad{border-color:var(--red)}
+@keyframes fade{0%,80%{opacity:1}100%{opacity:0}}
+#toast{position:fixed;z-index:6;top:22%;left:0;right:0;margin-inline:auto;width:fit-content;max-width:min(88vw,520px);text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 16px;font-weight:600;font-size:15px;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.show{opacity:1}#toast.bad{border-color:var(--red);box-shadow:0 0 0 1px var(--red) inset}#toast.good{border-color:var(--green)}
+#toast small{display:block;font-weight:400;color:var(--muted);margin-top:4px;font-size:13px}
+#joy{position:fixed;z-index:5;left:max(18px,env(safe-area-inset-left,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;border:2px solid var(--line);background:rgba(63,214,255,.06);touch-action:none}
+#knob{position:absolute;left:38px;top:38px;width:44px;height:44px;border-radius:50%;background:var(--cyan);opacity:.75}
+#boost{position:fixed;z-index:5;right:calc(155px + env(safe-area-inset-right,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px));width:84px;height:84px;border-radius:50%;border:2px solid var(--amber);background:rgba(255,194,74,.15);color:var(--fg);font:700 13px var(--f-disp);touch-action:none;cursor:pointer}
+#boost:disabled{opacity:.4}
+.ov{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:rgba(4,10,20,.78);padding:16px max(16px,env(safe-area-inset-left,0px));overflow:auto}
+.card{width:min(100%,560px);background:#0b1a2e;border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.card h1{margin:0;font:700 clamp(28px,6vw,40px)/1.05 var(--f-disp);letter-spacing:.02em;text-wrap:balance}
+.card h1 span{color:var(--cyan)}
+.card h2{margin:0 0 8px;font:700 22px var(--f-disp)}
+.sub{color:var(--muted);margin:6px 0 14px;font-size:14px}
+.card input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid var(--line);background:#06101d;color:var(--fg);font:600 16px var(--f-body)}
+.btn{margin-top:12px;width:100%;padding:13px;border:0;border-radius:10px;background:var(--cyan);color:#04101e;font:700 17px var(--f-disp);letter-spacing:.06em;cursor:pointer}
+.btn.alt{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.btn:focus-visible,.opt:focus-visible,#boost:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.guide{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;font-size:13px}
+.g{background:#081526;border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.g b{display:block;font-family:var(--f-disp);font-size:13px;margin-bottom:3px}
+.g.good b{color:var(--green)}.g.bad b{color:var(--red)}.g.mal b{color:#c77dff}.g.ctl b{color:var(--amber)}
+@media (max-width:480px){.guide{grid-template-columns:1fr}.tr{width:150px}.tr .lb-row:nth-child(n+6){display:none}#radar{width:100px;height:100px}#boost{right:calc(122px + env(safe-area-inset-right,0px));width:72px;height:72px}}
+.q-tag{font:700 12px var(--f-disp);letter-spacing:.14em;color:var(--amber)}
+.q-text{font-size:17px;font-weight:600;margin:8px 0 12px;line-height:1.45}
+.opt{display:block;width:100%;text-align:left;margin-top:8px;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#081526;color:var(--fg);font:15px var(--f-body);cursor:pointer;line-height:1.4}
+.opt.ok{border-color:var(--green);background:rgba(78,227,154,.14)}.opt.no{border-color:var(--red);background:rgba(255,77,106,.14)}
+.expl{margin-top:12px;font-size:14px;line-height:1.5;color:#cfe0f5;background:#081526;border-radius:10px;padding:10px 12px;border:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
+.st{background:#081526;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.st b{display:block;font:700 22px var(--f-disp);color:var(--cyan);font-variant-numeric:tabular-nums}
+.st span{font-size:11.5px;color:var(--muted)}
+@media (max-width:480px){.stats{grid-template-columns:repeat(2,1fr)}}
+.lessons{margin:8px 0 0;padding-left:18px;font-size:14px;line-height:1.5}
+.lessons li{margin-bottom:6px}
+#scan{position:fixed;z-index:5;right:calc(155px + env(safe-area-inset-right,0px));bottom:calc(126px + env(safe-area-inset-bottom,0px));width:72px;height:72px;border-radius:50%;border:2px solid var(--green);background:rgba(78,227,154,.14);color:var(--fg);font:700 12px var(--f-disp);touch-action:none;cursor:pointer}
+#scan:disabled{opacity:.4}#scan:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+@media (max-width:480px){#scan{right:calc(124px + env(safe-area-inset-right,0px));bottom:calc(110px + env(safe-area-inset-bottom,0px));width:62px;height:62px}}
+.chat-card{max-width:460px}
+.chat-head{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px 12px 0 0;background:#10263f;border:1px solid var(--line);border-bottom:0;margin-top:8px}
+.chat-head b{font-size:16px}.chat-head small{color:var(--muted);font-size:12.5px}
+.chat-body{display:flex;flex-direction:column;gap:8px;padding:12px;background:#081526;border:1px solid var(--line);border-radius:0 0 12px 12px;max-height:42vh;overflow:auto}
+.bub{max-width:85%;padding:8px 11px;border-radius:14px;font-size:15px;line-height:1.45}
+.bub.them{align-self:flex-start;background:#1a3556;border-bottom-left-radius:4px}
+.bub.me{align-self:flex-end;background:#145c7a;border-bottom-right-radius:4px}
+.bub.sys{align-self:center;max-width:95%;background:transparent;border:1px dashed var(--line);color:#cfe0f5;font-size:14px;text-align:center}
+.src{display:block;margin-top:6px;font-size:12.5px;color:var(--muted)}
+.lessons .src{display:inline;margin:0 0 0 4px}
+@media (prefers-reduced-motion:reduce){.fi{animation:none}}
+</style>
+
+<canvas id="c"></canvas>
+
+<div class="hud tl">
+  <div class="chip">Dung lượng bảo mật <b id="score">10</b></div>
+  <div class="chip timer">Thời gian <b id="timer">3:00</b></div>
+  <div class="buffs" id="buffs"></div>
+</div>
+<div class="hud tr"><h3>BẢNG XẾP HẠNG</h3><div id="lb"></div></div>
+<canvas id="radar" width="260" height="260"></canvas>
+<div id="feed"></div>
+<div id="toast"></div>
+<div id="joy"><div id="knob"></div></div>
+<button id="boost" type="button">⚡ TĂNG<br>TỐC</button>
+<button id="scan" type="button" aria-label="Tra cứu vật phẩm và lời mời xung quanh">🔍 TRA<br>CỨU</button>
+
+<div class="ov" id="start">
+  <div class="card">
+    <h1>LÁ CHẮN <span>SỐ</span> 3D</h1>
+    <p class="sub">Bạn là một lá chắn bảo mật. Thu gom gói dữ liệu để lớn lên, né bẫy lừa đảo, tránh mã độc và trả lời đúng câu hỏi an toàn mạng. Ván chơi dài 3 phút.</p>
+    <input id="name" maxlength="16" placeholder="Tên của bạn (VD: Bin 10A1)" autocomplete="off">
+    <button class="btn" id="play" type="button">VÀO CHƠI</button>
+    <div class="guide">
+      <div class="g good"><b>Vật phẩm thật, nên nhặt</b>🔐 Xác thực 2 lớp: bất tử 8 giây<br>🔄 Cập nhật bản vá: chạy nhanh 8 giây<br>💾 Sao lưu: lần nhiễm mã độc tới không mất điểm<br>❓ Câu hỏi: trả lời đúng +25</div>
+      <div class="g bad"><b>Bẫy, đọc nhãn để né</b>🎁 Quà miễn phí, 🔗 Link rút gọn lạ, 📶 Wi-Fi free, 📲 APK hack game, 🎰 Trúng thưởng. Dính bẫy mất 20% điểm.</div>
+      <div class="g mal"><b>Mã độc (quả cầu gai tím)</b>Dưới 80 điểm: húc vào để đẩy mã độc đi, có thể "tiêm" vào đối thủ lớn. Từ 80 điểm: chạm vào sẽ mất 35% điểm.</div>
+      <div class="g ctl"><b>Điều khiển</b>Phím ← → xoay, ↑ ↓ tiến lùi (hoặc WASD). Shift hoặc nút ⚡ để tăng tốc. Phím E hoặc nút 🔍 để tra cứu. Điện thoại dùng cần ảo.</div>
+      <div class="g bad" style="grid-column:1/-1"><b>Lời mời nhiều bước, giống ngoài đời</b>💼 Tuyển CTV online, 💰 Thuê lá chắn, tin nhắn mượn điểm từ 🤝 bạn thân. Kẻ gian thường cho lợi nhỏ trước rồi mới lấy lớn. Hãy 🔍 tra cứu và 📞 gọi xác minh trước khi tin.</div>
+    </div>
+  </div>
+</div>
+
+<div class="ov" id="quiz" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="qtext">
+    <div class="q-tag" id="qtag">THỬ THÁCH KIẾN THỨC</div>
+    <div class="q-text" id="qtext"></div>
+    <div id="qopts"></div>
+    <div class="expl" id="qexpl" hidden></div>
+    <button class="btn" id="qnext" type="button" hidden>TIẾP TỤC CHƠI</button>
+  </div>
+</div>
+
+<div class="ov" id="chat" hidden>
+  <div class="card chat-card" role="dialog" aria-modal="true" aria-labelledby="chead">
+    <div class="q-tag" id="ctag">TIN NHẮN MỚI</div>
+    <div class="chat-head" id="chead"></div>
+    <div class="chat-body" id="cbody"></div>
+    <div id="copts"></div>
+    <div class="expl" id="cexpl" hidden></div>
+    <button class="btn" id="cnext" type="button" hidden>TIẾP TỤC CHƠI</button>
+  </div>
+</div>
+
+<div class="ov" id="end" hidden>
+  <div class="card">
+    <h2 id="endTitle">Hết giờ!</h2>
+    <p class="sub" id="endSub"></p>
+    <div class="stats">
+      <div class="st"><b id="sScore">0</b><span>Điểm</span></div>
+      <div class="st"><b id="sRank">0</b><span>Hạng</span></div>
+      <div class="st"><b id="sQuiz">0/0</b><span>Câu đúng</span></div>
+      <div class="st"><b id="sTrap">0</b><span>Lần dính bẫy</span></div>
+      <div class="st"><b id="sSafe">0</b><span>Lần tỉnh táo</span></div>
+    </div>
+    <b>Bài học rút ra trong ván này</b>
+    <ul class="lessons" id="lessons"></ul>
+    <button class="btn" id="again" type="button">CHƠI LẠI</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+/* ============ CẤU HÌNH ============ */
+const MAP = 150, FOOD_N = 230, BOT_N = 12, MAL_N = 11, ITEM_N = 18, MAX_SCORE = 500, BIG = 80, ROUND = 180;
+const BOT_NAMES = ["Mèo Mạng","Cú Đêm","Tường Lửa","Mã Hóa","Rùa Bảo Mật","Cáo Số","Ong Bit","Gấu Pixel","Nhím Vá Lỗi","Sóc Wifi","Cá Mập Data","Thỏ Mật Khẩu"];
+const COLORS = [0x3fd6ff,0x4ee39a,0xffc24a,0xff8fd1,0x9d8cff,0x5cf0e0,0xffa45c,0x7cc4ff,0xb6f25c,0xff6f91,0x6ce0ff,0xf2e35c];
+
+const ITEMS = {
+  fa2:   {good:true, ico:"🔐", label:"Xác thực 2 lớp", col:0x4ee39a,
+          lesson:"Bật xác thực 2 lớp: kẻ gian có mật khẩu cũng không vào được tài khoản của bạn."},
+  patch: {good:true, ico:"🔄", label:"Cập nhật bản vá", col:0x3fd6ff,
+          lesson:"Cập nhật hệ điều hành và ứng dụng để vá lỗ hổng mà mã độc hay khai thác."},
+  backup:{good:true, ico:"💾", label:"Sao lưu dữ liệu", col:0x7cc4ff,
+          lesson:"Sao lưu định kỳ giúp lấy lại ảnh, tài liệu khi máy bị hỏng hay bị mã độc mã hóa."},
+  quiz:  {good:true, ico:"❓", label:"Câu hỏi an toàn", col:0xffc24a, lesson:""},
+  gift:  {good:false,ico:"🎁", label:"Quà tặng miễn phí!", col:0xffd84a,
+          lesson:"Kẻ gian giả game thủ, quản trị viên game, hứa quà miễn phí hay vật phẩm hiếm để xin tài khoản, mật khẩu, mã OTP. Không bấm, không khai thông tin.", src:"Báo Nhân Dân, 09/06/2026"},
+  short: {good:false,ico:"🔗", label:"bit.ly/xem-ngay", col:0xff9d5c,
+          lesson:"Link rút gọn che địa chỉ thật. Kẻ gian gửi link giả trò chơi, ứng dụng học tập để cài mã độc. Hỏi lại người gửi qua kênh khác trước khi mở.", src:"Báo Nhân Dân, 09/06/2026"},
+  wifi:  {good:false,ico:"📶", label:"Wi-Fi Free không mật khẩu", col:0x5cf0e0,
+          lesson:"Wi-Fi công cộng không mật khẩu dễ bị nghe lén. Không đăng nhập ngân hàng hay tài khoản quan trọng khi dùng."},
+  apk:   {good:false,ico:"📲", label:"Tải APK hack game", col:0xb6f25c,
+          lesson:"Tệp APK ngoài kho chính thức có thể chứa mã độc, chiếm quyền điều khiển máy. Chỉ cài ứng dụng từ CH Play hoặc App Store.", src:"Báo Nhân Dân, 09/06/2026"},
+  prize: {good:false,ico:"🎰", label:"Bạn đã trúng iPhone!", col:0xff8fd1,
+          lesson:"Báo trúng thưởng rồi bắt nộp phí hoặc khai thông tin là chiêu lừa quen thuộc."},
+};
+const GOOD_KEYS = ["fa2","patch","backup","quiz","quiz"], TRAP_KEYS = ["gift","short","wifi","apk","prize"];
+const MAL_LESSON = "Mã độc hay lây qua tệp đính kèm lạ, phần mềm bẻ khóa và USB không rõ nguồn. Đừng mở khi chưa chắc chắn.";
+
+const QUIZ = [
+ {q:"Mật khẩu nào an toàn nhất?", o:["12345678","Ngày sinh của bạn","Hoa@Sen#Xanh!Mua2026","matkhau"], a:2,
+  e:"Mật khẩu dài, trộn chữ hoa, chữ thường, số, ký hiệu và không chứa thông tin cá nhân thì khó đoán nhất."},
+ {q:"Ai được phép biết mã OTP ngân hàng hoặc mã xác minh tài khoản của bạn?", o:["Nhân viên ngân hàng gọi điện hỏi","Bạn thân","Chỉ mình bạn","Người giao hàng"], a:2,
+  e:"Không ai có lý do chính đáng để xin OTP của bạn, kể cả người tự xưng là nhân viên ngân hàng hay công an."},
+ {q:"Tin nhắn báo \"Tài khoản Facebook của bạn sẽ bị khóa sau 24 giờ, bấm link để xác minh\". Bạn làm gì?", o:["Bấm link xác minh ngay","Mở ứng dụng Facebook chính thức để kiểm tra, không bấm link","Gửi link cho bạn bè hỏi","Nhập mật khẩu cho nhanh"], a:1,
+  e:"Tạo cảm giác gấp gáp là dấu hiệu lừa đảo. Kiểm tra trong ứng dụng hoặc trang chính thức, không qua link được gửi tới."},
+ {q:"Địa chỉ nào nhiều khả năng là trang giả mạo?", o:["vietcombank.com.vn","vietcornbank-vn.top","dichvucong.gov.vn","google.com"], a:1,
+  e:"\"rn\" giả làm chữ \"m\" và đuôi .top lạ là mánh làm trang giả. Đọc kỹ từng ký tự của tên miền."},
+ {q:"Bạn thân nhắn Messenger: \"Cho mình mượn 500 nghìn gấp, chuyển vào số tài khoản này nhé\". Việc đầu tiên nên làm?", o:["Chuyển luôn vì là bạn thân","Gọi điện hoặc gọi video trực tiếp để xác minh","Hỏi lại qua chính Messenger đó","Chuyển một nửa trước"], a:1,
+  e:"Tài khoản của bạn có thể đã bị chiếm. Xác minh qua kênh khác, ví dụ gọi số điện thoại bạn vẫn dùng."},
+ {q:"Người lạ quen qua mạng liên tục xin ảnh riêng tư và dặn \"giữ bí mật nhé\". Bạn nên?", o:["Gửi vì đã nói chuyện lâu","Từ chối, chặn tài khoản và kể với người lớn tin cậy","Gửi ảnh đã chỉnh","Im lặng tiếp tục nói chuyện"], a:1,
+  e:"Đòi giữ bí mật là dấu hiệu nguy hiểm. Ảnh đã gửi có thể bị dùng để tống tiền. Hãy nói với cha mẹ, thầy cô."},
+ {q:"Đăng ảnh nào lên mạng dễ làm lộ thông tin cá nhân nhất?", o:["Ảnh phong cảnh","Ảnh căn cước, vé máy bay có mã vạch","Ảnh món ăn","Ảnh thú cưng"], a:1,
+  e:"Giấy tờ, mã vạch, mã QR chứa số định danh, lịch trình. Kẻ gian dùng chúng để giả danh bạn."},
+ {q:"Dùng chung một mật khẩu cho mọi tài khoản nguy hiểm vì sao?", o:["Dễ quên","Lộ một tài khoản là kẻ gian thử được tất cả","Mạng chạy chậm","Không nguy hiểm"], a:1,
+  e:"Mỗi tài khoản quan trọng nên có mật khẩu riêng. Trình quản lý mật khẩu giúp nhớ hộ."},
+ {q:"Gọi video thấy đúng mặt người quen, hình hơi mờ, gọi rất ngắn rồi nhắn mượn tiền. Đây có thể là gì?", o:["Mạng yếu bình thường","Cuộc gọi giả mạo bằng công nghệ deepfake","Người quen bận","Lỗi điện thoại"], a:1,
+  e:"Deepfake ghép mặt, giọng nói rất giống thật. Hãy gọi lại số điện thoại quen hoặc hỏi một câu chỉ người thật mới biết."},
+ {q:"Ứng dụng đèn pin xin quyền đọc danh bạ và tin nhắn. Bạn nên?", o:["Cho phép hết","Từ chối, gỡ ứng dụng nếu nó không chạy được","Cho phép danh bạ","Cài thêm ứng dụng khác"], a:1,
+  e:"Quyền phải hợp với chức năng. Đèn pin không cần danh bạ, tin nhắn. Xin quyền quá mức là dấu hiệu đáng ngờ."},
+ {q:"\"Việc nhẹ lương cao: thả tim, đặt đơn ảo nhận hoa hồng, nạp tiền trước để mở nhiệm vụ\". Đây là?", o:["Việc làm thêm tốt","Chiêu lừa đảo việc làm","Học bổng","Khảo sát của trường"], a:1,
+  e:"Bắt nạp tiền trước để nhận việc gần như chắc chắn là lừa đảo. Ban đầu chúng trả ít để dụ nạp nhiều hơn."},
+ {q:"Email gửi tệp đính kèm tên \"HoaDon.pdf.exe\". Bạn làm gì?", o:["Mở xem hóa đơn","Không mở, xóa email","Tải về máy rồi mở","Chuyển tiếp cho bạn"], a:1,
+  e:"Đuôi thật là .exe (chương trình chạy được), \".pdf\" chỉ để đánh lừa. Đây là cách phát tán mã độc phổ biến."},
+ {q:"Bị bạn bè bắt nạt, chế ảnh bêu riếu trên mạng. Cách làm đúng?", o:["Đáp trả bằng lời lẽ nặng hơn","Chụp lại bằng chứng, chặn, báo cáo và kể với người lớn tin cậy","Xóa tài khoản và im lặng","Đăng bài nói xấu lại"], a:1,
+  e:"Giữ bằng chứng để thầy cô, cha mẹ, nền tảng xử lý. Đáp trả thường làm việc tệ hơn."},
+ {q:"Quét mã QR dán ở quầy để chuyển khoản. Trước khi bấm chuyển nên làm gì?", o:["Chuyển luôn","Kiểm tra tên người nhận hiện ra có đúng cửa hàng không","Chụp mã gửi bạn","Tắt mạng"], a:1,
+  e:"Kẻ gian có thể dán mã QR khác đè lên. Tên chủ tài khoản là chỗ kiểm tra nhanh nhất."},
+ {q:"Cập nhật phần mềm có tác dụng chính gì về an toàn?", o:["Đổi màu giao diện","Vá các lỗ hổng bảo mật đã bị phát hiện","Làm máy nặng hơn","Xóa dữ liệu"], a:1,
+  e:"Nhiều đợt mã độc lớn lây qua lỗ hổng đã có bản vá nhưng người dùng chưa cập nhật."},
+ {q:"Xác thực 2 lớp (2FA) là gì?", o:["Hai mật khẩu giống nhau","Thêm một bước xác minh ngoài mật khẩu, như mã trên điện thoại","Đăng nhập hai lần","Hai tài khoản"], a:1,
+  e:"Có 2FA, kẻ gian biết mật khẩu vẫn cần thêm điện thoại hoặc mã của bạn mới vào được."},
+ {q:"Phát hiện tài khoản mạng xã hội của mình đăng bài lạ. Việc nên làm trước?", o:["Kệ","Đổi mật khẩu, đăng xuất khỏi mọi thiết bị, bật 2FA, báo bạn bè","Tạo tài khoản mới","Xóa ứng dụng"], a:1,
+  e:"Lấy lại quyền kiểm soát nhanh và cảnh báo bạn bè để họ không bị lừa theo."},
+ {q:"Ở quán cà phê dùng Wi-Fi miễn phí, việc nào nên tránh?", o:["Đọc báo","Xem video","Đăng nhập ngân hàng, chuyển tiền","Nghe nhạc"], a:2,
+  e:"Mạng công cộng có thể bị theo dõi. Việc quan trọng nên làm bằng dữ liệu di động của mình."},
+ {q:"Phụ huynh nhận tin \"Con anh chị đang cấp cứu, chuyển tiền viện phí gấp\". Họ nên?", o:["Chuyển ngay","Gọi trực tiếp cho con hoặc giáo viên chủ nhiệm để kiểm tra","Hỏi lại người nhắn","Chờ thêm tin"], a:1,
+  e:"Kẻ gian đánh vào lo lắng để người nhận không kịp suy nghĩ. Luôn kiểm tra qua số quen."},
+ {q:"Đặt khóa màn hình điện thoại để làm gì?", o:["Cho đẹp","Bảo vệ dữ liệu khi mất máy hoặc người khác cầm máy","Tiết kiệm pin","Không cần thiết"], a:1,
+  e:"Mất máy không khóa là mất luôn tin nhắn, ảnh, tài khoản đang đăng nhập."},
+];
+
+/* ============ TIỆN ÍCH ============ */
+const $ = (id) => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const radius = (s) => Math.min(1.0 + Math.pow(clamp(s, 1, MAX_SCORE), 0.4) * 0.45, 9.5);
+const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+let actx = null;
+function beep(f, d = .08, t = "sine", v = .07) { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.type = t; o.frequency.value = f; g.gain.setValueAtTime(v, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + d); o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + d); } catch (e) {} }
+let toastT;
+function toast(msg, sub = "", kind = "") { const el = $("toast"); el.innerHTML = ""; el.append(msg); if (sub) { const s = document.createElement("small"); s.textContent = sub; el.append(s); } el.className = "show " + kind; clearTimeout(toastT); toastT = setTimeout(() => (el.className = ""), sub ? 4200 : 2200); }
+function feed(msg, bad) { const d = document.createElement("div"); d.className = "fi" + (bad ? " bad" : ""); d.textContent = msg; const f = $("feed"); f.prepend(d); while (f.children.length > 4) f.lastChild.remove(); setTimeout(() => d.remove(), 6000); }
+
+/* ============ THREE.JS ============ */
+const renderer = new THREE.WebGLRenderer({ canvas: $("c"), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x07111f);
+scene.fog = new THREE.Fog(0x07111f, 90, 260);
+const camera = new THREE.PerspectiveCamera(58, 1, .5, 600);
+scene.add(new THREE.AmbientLight(0x9fc0ff, .65));
+const sun = new THREE.DirectionalLight(0xffffff, .8); sun.position.set(60, 120, 40); scene.add(sun);
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+
+// Sàn bảng mạch
+(function floor() {
+  const c = document.createElement("canvas"); c.width = c.height = 512; const g = c.getContext("2d");
+  g.fillStyle = "#0b1d33"; g.fillRect(0, 0, 512, 512);
+  g.strokeStyle = "#163657"; g.lineWidth = 3; g.strokeRect(1.5, 1.5, 509, 509);
+  g.strokeStyle = "#1d4a73"; g.lineWidth = 4;
+  for (let i = 0; i < 9; i++) { g.beginPath(); let x = Math.random() * 512, y = Math.random() * 512; g.moveTo(x, y); for (let k = 0; k < 3; k++) { Math.random() < .5 ? (x += rnd(-160, 160)) : (y += rnd(-160, 160)); g.lineTo(x, y); } g.stroke(); g.fillStyle = "#2a6aa0"; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(MAP * 2 / 24, MAP * 2 / 24); t.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(MAP * 2, MAP * 2), new THREE.MeshLambertMaterial({ map: t }));
+  m.rotation.x = -Math.PI / 2; scene.add(m);
+  const wallM = new THREE.MeshBasicMaterial({ color: 0x3fd6ff, transparent: true, opacity: .25 });
+  [[0, MAP, MAP * 2, .6], [0, -MAP, MAP * 2, .6], [MAP, 0, .6, MAP * 2], [-MAP, 0, .6, MAP * 2]].forEach(([x, z, w, d]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, 3, d), wallM); b.position.set(x, 1.5, z); scene.add(b); });
+})();
+
+function textSprite(text, color = "#e8f1ff", bg = "rgba(7,17,31,.82)", border = null) {
+  const c = document.createElement("canvas"); const g = c.getContext("2d"); const fs = 44;
+  g.font = `700 ${fs}px "Be Vietnam Pro", system-ui, sans-serif`; const w = Math.ceil(g.measureText(text).width) + 36;
+  c.width = w; c.height = fs + 28; g.font = `700 ${fs}px "Be Vietnam Pro", system-ui, sans-serif`;
+  g.fillStyle = bg; g.beginPath(); g.roundRect ? g.roundRect(2, 2, w - 4, c.height - 4, 16) : g.rect(2, 2, w - 4, c.height - 4); g.fill();
+  if (border) { g.strokeStyle = border; g.lineWidth = 4; g.stroke(); }
+  g.fillStyle = color; g.textBaseline = "middle"; g.fillText(text, 18, c.height / 2 + 2);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
+  sp.scale.set(w / c.height * 1.6, 1.6, 1); sp.renderOrder = 10; return sp;
+}
+
+/* ============ THỰC THỂ ============ */
+const sphereGeo = new THREE.SphereGeometry(1, 28, 20);
+function makeBlob(name, color, isMe) {
+  const grp = new THREE.Group();
+  const body = new THREE.Mesh(sphereGeo, new THREE.MeshStandardMaterial({ color, roughness: .35, metalness: .15, emissive: color, emissiveIntensity: .12 }));
+  grp.add(body);
+  // biểu tượng lá chắn phía trước
+  const emb = new THREE.Mesh(new THREE.CircleGeometry(.42, 6), new THREE.MeshBasicMaterial({ color: 0x07111f }));
+  emb.position.set(0, .15, .93); grp.add(emb);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, .07, 8, 40), new THREE.MeshBasicMaterial({ color: 0x4ee39a, transparent: true, opacity: .85 }));
+  ring.rotation.x = Math.PI / 2; ring.visible = false; grp.add(ring);
+  const label = textSprite(name, isMe ? "#ffc24a" : "#e8f1ff"); scene.add(label);
+  scene.add(grp);
+  return { grp, body, ring, label };
+}
+
+const ents = [];   // người chơi + bot
+let me = null;
+function spawnEnt(name, color, isBot) {
+  const e = { name, color, isBot, x: rnd(-MAP + 20, MAP - 20), z: rnd(-MAP + 20, MAP - 20), ang: rnd(0, 6.28), score: isBot ? rnd(8, 60) : 10,
+    shieldUntil: now() + 3, speedUntil: 0, backup: false, alive: true, ai: { t: 0, tx: 0, tz: 0, gullible: Math.random() < .35 }, m: makeBlob(name, color, !isBot) };
+  ents.push(e); return e;
+}
+function respawnBot(e) { e.x = rnd(-MAP + 20, MAP - 20); e.z = rnd(-MAP + 20, MAP - 20); e.score = rnd(8, 30); e.shieldUntil = now() + 3; e.backup = false; }
+
+// Gói dữ liệu (instanced)
+const foodMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(.9, .9, .9), new THREE.MeshStandardMaterial({ roughness: .4, emissiveIntensity: .35 }), FOOD_N);
+const foods = [], dummy = new THREE.Object3D(), FOOD_COLS = [0x3fd6ff, 0x4ee39a, 0x9d8cff, 0x5cf0e0, 0x7cc4ff, 0xffc24a].map((c) => new THREE.Color(c));
+foodMesh.material.emissive = new THREE.Color(0x224466);
+for (let i = 0; i < FOOD_N; i++) { foods.push(newFood()); foodMesh.setColorAt(i, FOOD_COLS[i % FOOD_COLS.length]); }
+scene.add(foodMesh);
+function newFood() { return { x: rnd(-MAP + 3, MAP - 3), z: rnd(-MAP + 3, MAP - 3), v: Math.random() < .12 ? 3 : 1, s: rnd(0, 6) }; }
+
+// Điểm rò rỉ (vàng)
+const DROP_MAX = 160;
+const dropMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.7), new THREE.MeshStandardMaterial({ color: 0xffc24a, emissive: 0x7a4b00, emissiveIntensity: .6 }), DROP_MAX);
+dropMesh.count = 0; scene.add(dropMesh);
+let drops = [];
+function spill(x, z, r, total, ignore) {
+  const n = clamp(Math.round(total / 4), 4, 30), v = total / n;
+  for (let i = 0; i < n && drops.length < DROP_MAX; i++) { const a = rnd(0, 6.28), sp = rnd(12, 26); drops.push({ x, z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, v, ign: ignore, ignT: now() + .8, exp: now() + 25 }); }
+}
+
+// Mã độc
+const mals = [];
+const malGeo = (() => { const g = new THREE.Group(); return g; })();
+function makeMal() {
+  const grp = new THREE.Group();
+  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 0), new THREE.MeshStandardMaterial({ color: 0x8e2de2, emissive: 0x4a0a7a, emissiveIntensity: .6, flatShading: true }));
+  grp.add(core);
+  const spikeG = new THREE.ConeGeometry(.35, 1.4, 6), spikeM = new THREE.MeshStandardMaterial({ color: 0xff4d6a, emissive: 0x550011 });
+  const v = core.geometry.attributes.position; const seen = new Set();
+  for (let i = 0; i < v.count; i++) { const p = new THREE.Vector3().fromBufferAttribute(v, i); const k = p.toArray().map((x) => x.toFixed(2)).join(); if (seen.has(k)) continue; seen.add(k); const s = new THREE.Mesh(spikeG, spikeM); s.position.copy(p.clone().multiplyScalar(1.05)); s.lookAt(p.clone().multiplyScalar(3)); s.rotateX(Math.PI / 2); grp.add(s); }
+  const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.9, 40), new THREE.MeshBasicMaterial({ color: 0x4ee39a, transparent: true, opacity: .6, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = -1.5; grp.add(ring);
+  scene.add(grp);
+  return { x: rnd(-MAP + 15, MAP - 15), z: rnd(-MAP + 15, MAP - 15), vx: rnd(-2, 2), vz: rnd(-2, 2), kicker: null, kickT: 0, grp, ring };
+}
+for (let i = 0; i < MAL_N; i++) mals.push(makeMal());
+function resetMal(m) { m.x = rnd(-MAP + 15, MAP - 15); m.z = rnd(-MAP + 15, MAP - 15); m.vx = rnd(-2, 2); m.vz = rnd(-2, 2); m.kicker = null; }
+
+// Vật phẩm (thật và bẫy)
+const items = [];
+function makeItem(kind) {
+  const d = ITEMS[kind]; const grp = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 2.2), new THREE.MeshStandardMaterial({ color: d.col, emissive: d.col, emissiveIntensity: .35, roughness: .3, transparent: true, opacity: .92 }));
+  box.position.y = 1.6; grp.add(box);
+  const lab = textSprite(d.ico + " " + d.label, "#ffffff", "rgba(7,17,31,.88)", "#" + d.col.toString(16).padStart(6, "0")); lab.scale.multiplyScalar(1.8); lab.position.y = 5.6; grp.add(lab);
+  const vs = verdictSprite(d.good); grp.add(vs);
+  scene.add(grp);
+  return { kind, x: rnd(-MAP + 10, MAP - 10), z: rnd(-MAP + 10, MAP - 10), grp, box, vs, vUntil: 0 };
+}
+function randKind() { return Math.random() < .55 ? GOOD_KEYS[Math.floor(Math.random() * GOOD_KEYS.length)] : TRAP_KEYS[Math.floor(Math.random() * TRAP_KEYS.length)]; }
+function replaceItem(i) { scene.remove(items[i].grp); items[i] = makeItem(randKind()); }
+for (let i = 0; i < ITEM_N; i++) items.push(makeItem(i < 9 ? GOOD_KEYS[i % 5] : TRAP_KEYS[i % 5]));
+
+/* ============ TRẠNG THÁI VÁN ============ */
+let clockT = 0; const now = () => clockT;
+const NEW_STATS = () => ({ quizOk: 0, quizN: 0, trap: 0, mal: 0, scamHit: 0, scamAvoid: 0 });
+const G = { playing: false, paused: false, timeLeft: ROUND, boostCd: 0, scanCd: 0, stats: NEW_STATS(), lessons: new Map(), quizPool: [], ev: {}, task: null, friend: null };
+function learn(key, text, src) { if (text && !G.lessons.has(key)) G.lessons.set(key, { text, src: src || "" }); }
+const withSrc = (text, src) => src ? text + "  (Nguồn: " + src + ")" : text;
+
+/* ============ ĐIỀU KHIỂN ============ */
+const keys = {};
+addEventListener("keydown", (e) => { keys[e.key.toLowerCase()] = true; if (["arrowup","arrowdown","arrowleft","arrowright"," "].includes(e.key.toLowerCase())) e.preventDefault(); });
+addEventListener("keyup", (e) => (keys[e.key.toLowerCase()] = false));
+const joy = { x: 0, y: 0, id: null };
+(function () {
+  const z = $("joy"), k = $("knob");
+  const set = (e) => { const r = z.getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const L = Math.hypot(dx, dy), M = r.width / 2 - 10; if (L > M) { dx *= M / L; dy *= M / L; } joy.x = dx / M; joy.y = dy / M; k.style.transform = `translate(${dx}px,${dy}px)`; };
+  z.addEventListener("pointerdown", (e) => { joy.id = e.pointerId; z.setPointerCapture(e.pointerId); set(e); });
+  z.addEventListener("pointermove", (e) => { if (e.pointerId === joy.id) set(e); });
+  const up = (e) => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; k.style.transform = ""; };
+  z.addEventListener("pointerup", up); z.addEventListener("pointercancel", up);
+})();
+function boost() { if (!G.playing || G.paused || G.boostCd > 0 || !me) return; me.speedUntil = Math.max(me.speedUntil, now()) + 3; G.boostCd = 12; beep(880, .12, "square"); }
+$("boost").addEventListener("pointerdown", (e) => { e.preventDefault(); boost(); });
+
+/* ============ CÂU HỎI ============ */
+function nextQuiz() { if (!G.quizPool.length) G.quizPool = QUIZ.map((_, i) => i).sort(() => Math.random() - .5); return QUIZ[G.quizPool.pop()]; }
+function openQuiz(ent) {
+  G.paused = true; const q = nextQuiz(); G.stats.quizN++;
+  $("qtag").textContent = "THỬ THÁCH KIẾN THỨC · TRẢ LỜI ĐÚNG +25";
+  $("qtext").textContent = q.q; const box = $("qopts"); box.innerHTML = ""; $("qexpl").hidden = true; $("qnext").hidden = true;
+  q.o.forEach((t, i) => { const b = document.createElement("button"); b.type = "button"; b.className = "opt"; b.textContent = String.fromCharCode(65 + i) + ". " + t;
+    b.onclick = () => { [...box.children].forEach((x, j) => { x.disabled = true; if (j === q.a) x.classList.add("ok"); }); const ok = i === q.a;
+      if (!ok) b.classList.add("no"); else { G.stats.quizOk++; ent.score = Math.min(MAX_SCORE, ent.score + 25); }
+      beep(ok ? 990 : 180, .18, ok ? "sine" : "sawtooth");
+      $("qexpl").textContent = (ok ? "Chính xác! " : "Chưa đúng. ") + q.e; $("qexpl").hidden = false; learn("q:" + q.q, q.e); $("qnext").hidden = false; $("qnext").focus(); };
+    box.append(b); });
+  $("quiz").hidden = false; box.firstChild.focus();
+}
+$("qnext").onclick = () => { $("quiz").hidden = true; G.paused = false; };
+
+
+/* ============ KỊCH BẢN LỪA ĐẢO NHIỀU BƯỚC (lấy từ cảnh báo thật) ============ */
+const SCAM = {
+  ctv: { src: "Công an tỉnh Bắc Ninh, 17/04/2026",
+    lesson: "Lừa đảo \"việc nhẹ lương cao\": trả hoa hồng nhỏ lúc đầu để tạo niềm tin, sau đó dụ nạp số tiền lớn hơn rồi chiếm đoạt. Bị yêu cầu nạp tiền trước để nhận việc là dấu hiệu lừa đảo." },
+  rent: { src: "Công an Thanh Hóa, theo báo Luật sư Việt Nam",
+    lesson: "Bán, cho thuê, cho mượn tài khoản ngân hàng là tiếp tay cho lừa đảo, cờ bạc, rửa tiền. Theo báo đưa tin, Nghị định 340/2025/NĐ-CP phạt tới 200 triệu đồng; mua bán thông tin tài khoản trái phép có thể bị xử lý hình sự theo Điều 291 Bộ luật Hình sự." },
+  friend: { src: "Báo Nhân Dân, 09/06/2026",
+    lesson: "Người quen nhắn mượn tiền gấp, hoặc gọi video rất ngắn, hình mờ: tài khoản có thể đã bị chiếm hoặc là deepfake. Gọi lại số điện thoại quen để xác minh trước khi chuyển." },
+  scan: { lesson: "Trước khi tin một trang web, số điện thoại hay lời mời lạ, hãy tra cứu trên các công cụ cảnh báo lừa đảo và hỏi người lớn tin cậy." },
+};
+
+// Tra cứu: soi các vật phẩm, lời mời trong bán kính 40
+function verdictSprite(ok) { const s = textSprite(ok ? "✔ AN TOÀN" : "✖ LỪA ĐẢO", "#ffffff", ok ? "rgba(20,120,70,.95)" : "rgba(170,20,50,.95)"); s.position.y = 7.2; s.visible = false; return s; }
+function scan() {
+  if (!G.playing || G.paused || G.scanCd > 0 || !me) return;
+  G.scanCd = 8; let n = 0;
+  for (const it of items) if (Math.hypot(it.x - me.x, it.z - me.z) < 40) { it.vUntil = now() + 6; n++; }
+  for (const nn of npcs) if (nn.active && Math.hypot(nn.x - me.x, nn.z - me.z) < 40) { nn.vUntil = now() + 6; n++; }
+  learn("scan", SCAM.scan.lesson); beep(1200, .1, "triangle"); beep(1500, .1, "triangle");
+  toast("🔍 Đã tra cứu " + n + " mục quanh bạn", n ? "Nhãn ✔ AN TOÀN / ✖ LỪA ĐẢO hiện trong 6 giây." : "Lại gần vật phẩm hoặc lời mời rồi tra cứu lại.");
+}
+$("scan").addEventListener("pointerdown", (e) => { e.preventDefault(); scan(); });
+
+// Hộp chat dùng chung
+function chatOpen(tag, from, sub) {
+  G.paused = true; $("ctag").textContent = tag; const h = $("chead"); h.innerHTML = "";
+  const b = document.createElement("b"); b.textContent = from; const s = document.createElement("small"); s.textContent = sub; h.append(b, s);
+  $("cbody").innerHTML = ""; $("copts").innerHTML = ""; $("cexpl").hidden = true; $("cnext").hidden = true; $("chat").hidden = false;
+}
+function say(who, text) { const d = document.createElement("div"); d.className = "bub " + who; d.textContent = text; const body = $("cbody"); body.append(d); body.scrollTop = body.scrollHeight; }
+function choices(list) {
+  const box = $("copts"); box.innerHTML = "";
+  list.forEach((c) => { const b = document.createElement("button"); b.type = "button"; b.className = "opt"; b.textContent = c.t;
+    if (c.scan && G.scanCd > 0) { b.disabled = true; b.textContent += " (chờ " + Math.ceil(G.scanCd) + "s)"; }
+    b.onclick = () => { box.innerHTML = ""; if (c.me) say("me", c.me); c.fn(); }; box.append(b); });
+  const f = box.querySelector("button:not(:disabled)"); if (f) f.focus();
+}
+function chatEnd(kind, text, scam) {
+  const ex = $("cexpl"); ex.innerHTML = ""; ex.append((kind === "good" ? "✅ " : kind === "bad" ? "⚠️ " : "") + text);
+  if (scam) { const s = document.createElement("small"); s.className = "src"; s.textContent = scam.src ? "Nguồn: " + scam.src : ""; ex.append(s); }
+  ex.style.borderColor = kind === "good" ? "var(--green)" : kind === "bad" ? "var(--red)" : "var(--line)";
+  ex.hidden = false; $("cnext").hidden = false; $("cnext").focus(); beep(kind === "good" ? 990 : 180, .18, kind === "good" ? "sine" : "sawtooth");
+}
+$("cnext").onclick = () => { $("chat").hidden = true; G.paused = false; };
+const gain = (v) => { me.score = clamp(me.score + v, 8, MAX_SCORE); };
+
+// NPC lời mời
+const npcs = [];
+function makeNpc(kind, label, col, talk) {
+  const grp = new THREE.Group();
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 5, 6), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: .45, roughness: .3, flatShading: true }));
+  core.position.y = 2.5; grp.add(core);
+  const lab = textSprite(label, "#ffffff", "rgba(7,17,31,.9)", "#ffc24a"); lab.scale.multiplyScalar(1.5); lab.position.y = 6.6; grp.add(lab);
+  const vs = verdictSprite(false); vs.position.y = 9; grp.add(vs);
+  scene.add(grp); const n = { kind, x: 0, z: 0, grp, core, vs, talk, active: false, cool: 0, stage: 0, vUntil: 0 }; npcs.push(n); return n;
+}
+function placeNear(n, dmin, dmax) { const a = rnd(0, 6.28), d = rnd(dmin, dmax); n.x = clamp(me.x + Math.cos(a) * d, -MAP + 8, MAP - 8); n.z = clamp(me.z + Math.sin(a) * d, -MAP + 8, MAP - 8); }
+
+/* --- 1. Tuyển CTV online: cho lợi nhỏ, rồi đòi nạp --- */
+const npcCtv = makeNpc("ctv", "💼 Tuyển CTV online · việc nhẹ lương cao", 0xffa45c, talkCtv);
+function talkCtv(n) {
+  const T = [{ need: 5, time: 25, reward: 10 }, { need: 8, time: 30, reward: 20 }];
+  if (G.task) { toast("💼 Đang làm nhiệm vụ: " + G.task.got + "/" + G.task.need + " gói", ""); return; }
+  chatOpen("LỜI MỜI LÀM VIỆC", "Tuyển CTV Online 💼", "Nhóm chat kín · 2.341 thành viên");
+  const refuse = () => { G.stats.scamAvoid++; gain(5); n.active = false; learn("ctv", SCAM.ctv.lesson, SCAM.ctv.src);
+    chatEnd("good", "Bạn từ chối \"việc nhẹ lương cao\". +5 điểm tỉnh táo. Ngoài đời, kẻ gian thường trả hoa hồng nhỏ vài lần đầu rồi mới dụ nạp tiền lớn.", SCAM.ctv); };
+  const accept = (k) => () => { G.task = { need: T[k].need, got: 0, until: now() + T[k].time, reward: T[k].reward, n };
+    say("them", "Ok bạn! Làm xong hệ thống tự cộng điểm nha 👍"); chatEnd("", "Nhiệm vụ bắt đầu: thu gom " + T[k].need + " gói dữ liệu trong " + T[k].time + " giây."); };
+  const lookup = (next) => () => { G.scanCd = 8; n.vUntil = now() + 6; learn("scan", SCAM.scan.lesson);
+    say("sys", "🔍 Kết quả tra cứu: nhóm này mới lập 3 ngày, nhiều người báo cáo bị yêu cầu nạp tiền rồi mất liên lạc."); next(); };
+  if (n.stage < 2) {
+    const k = n.stage;
+    if (k === 0) { say("them", "Chào bạn! Bên mình tuyển cộng tác viên làm tại nhà, chỉ cần làm nhiệm vụ đơn giản thôi."); say("them", "Nhiệm vụ 1: thu gom 5 gói dữ liệu trong 25 giây, thưởng ngay 10 điểm 💰"); }
+    else { say("them", "Bạn làm tốt lắm! Uy tín chưa nè 😎"); say("them", "Nhiệm vụ 2: thu gom 8 gói trong 30 giây, thưởng 20 điểm."); }
+    const opts = () => choices([{ t: "Nhận nhiệm vụ", me: "Mình nhận nhé", fn: accept(k) }, { t: "Từ chối", me: "Thôi mình không tham gia", fn: refuse }]);
+    choices([{ t: "Nhận nhiệm vụ", me: "Mình nhận nhé", fn: accept(k) }, { t: "🔍 Tra cứu nhóm này trước", scan: true, fn: lookup(opts) }, { t: "Từ chối", me: "Thôi mình không tham gia", fn: refuse }]);
+  } else {
+    say("them", "Chúc mừng bạn lên cấp CTV VIP 🎉"); say("them", "Nhiệm vụ VIP: nạp trước 60 điểm để mở đơn hàng lớn, 5 phút sau hoàn lại 200 điểm.");
+    say("them", "Ưu đãi chỉ trong hôm nay, chần chừ là mất suất nha!");
+    choices([
+      { t: "Nạp 60 điểm", me: "Ok mình nạp", fn: () => { const lost = Math.min(60, Math.floor(me.score - 8)); gain(-lost); G.stats.scamHit++; n.active = false; shake = .3;
+          say("them", "Hệ thống báo lỗi đơn hàng 😥 Bạn cần nạp thêm 100 điểm để rút được tiền."); say("sys", "Nhóm chat đã chặn bạn.");
+          learn("ctv", SCAM.ctv.lesson, SCAM.ctv.src); chatEnd("bad", "Bạn mất " + lost + " điểm. Đúng kịch bản thật: trả thưởng nhỏ để tạo lòng tin, rồi bắt nạp, rồi đòi nạp thêm, cuối cùng chặn liên lạc.", SCAM.ctv); } },
+      { t: "Từ chối và báo cho thầy cô", me: "Mình không nạp đâu", fn: () => { G.stats.scamAvoid++; gain(15); n.active = false; learn("ctv", SCAM.ctv.lesson, SCAM.ctv.src);
+          chatEnd("good", "Chuẩn! +15 điểm. Bắt nạp tiền trước để nhận việc hay nhận thưởng là dấu hiệu lừa đảo, kể cả khi trước đó bạn đã được trả thật.", SCAM.ctv); } },
+    ]);
+  }
+}
+function checkTask() {
+  const t = G.task; if (!t) return;
+  if (t.got >= t.need) { G.task = null; gain(t.reward); t.n.stage++; placeNear(t.n, 30, 55); t.n.cool = now() + 3;
+    toast("💰 Hoa hồng +" + t.reward + " điểm đã về!", t.n.stage >= 2 ? "Nhóm CTV lại nhắn cho bạn, tìm cột 💼 màu cam." : "Uy tín ghê... Cột 💼 đang chờ giao nhiệm vụ tiếp.", "good"); beep(990, .15); }
+  else if (now() > t.until) { G.task = null; toast("⏰ Hết giờ nhiệm vụ", "Có thể quay lại cột 💼 để nhận lại."); }
+}
+
+/* --- 2. Thuê lá chắn = cho thuê tài khoản --- */
+const npcRent = makeNpc("rent", "💰 Thuê lá chắn · nhận ngay 40 điểm", 0xff8fd1, talkRent);
+function talkRent(n) {
+  chatOpen("LỜI MỜI KIẾM TIỀN", "Nhóm Kiếm Tiền Nhanh 💸", "Telegram · tài khoản ẩn số điện thoại");
+  say("them", "Cho nhóm mình thuê lá chắn của bạn 1 lượt thôi, nhận ngay 40 điểm."); say("them", "Không ảnh hưởng gì đâu, nhiều bạn học sinh làm rồi 😉");
+  const refuse = () => { G.stats.scamAvoid++; gain(5); n.active = false; learn("rent", SCAM.rent.lesson, SCAM.rent.src);
+    chatEnd("good", "Bạn từ chối cho thuê. +5 điểm tỉnh táo. Ngoài đời, tài khoản cho thuê bị dùng để nhận tiền lừa đảo, và chủ tài khoản phải chịu trách nhiệm.", SCAM.rent); };
+  const yes = () => { gain(40); n.active = false; G.ev.freezeAt = now() + 4; say("them", "Đã chuyển 40 điểm ✅ Cảm ơn bạn nha!");
+    chatEnd("", "Bạn nhận 40 điểm. Tiếp tục chơi..."); };
+  const opts = () => choices([{ t: "Đồng ý cho thuê", me: "Ok cho thuê", fn: yes }, { t: "Từ chối", me: "Không, mình không cho thuê", fn: refuse }]);
+  choices([{ t: "Đồng ý cho thuê", me: "Ok cho thuê", fn: yes },
+    { t: "🔍 Tra cứu trước", scan: true, fn: () => { G.scanCd = 8; n.vUntil = now() + 6; learn("scan", SCAM.scan.lesson); say("sys", "🔍 Kết quả tra cứu: tài khoản thuê lại thường bị dùng để nhận tiền lừa đảo, cờ bạc, rửa tiền."); opts(); } },
+    { t: "Từ chối", me: "Không, mình không cho thuê", fn: refuse }]);
+}
+function freezeShield() {
+  const lost = 40 + Math.round(me.score * .2); gain(-lost); me.frozenUntil = now() + 12; me.shieldUntil = Math.max(me.shieldUntil, me.frozenUntil); G.stats.scamHit++; shake = .4; beep(110, .4, "sawtooth", .12);
+  learn("rent", SCAM.rent.lesson, SCAM.rent.src);
+  chatOpen("THÔNG BÁO", "🚫 Lá chắn của bạn bị phong tỏa", "Hệ thống an ninh");
+  say("sys", "Lá chắn bạn cho thuê đã được dùng để nhận tiền lừa đảo. Lá chắn bị phong tỏa 12 giây, thu hồi " + lost + " điểm.");
+  chatEnd("bad", SCAM.rent.lesson, SCAM.rent);
+}
+
+/* --- 3. Bạn thân nhắn mượn điểm / deepfake --- */
+function friendEvent(round) {
+  const f = G.friend; if (!f) return; const real = round === 2 && Math.random() < .4;
+  if (round === 1) { chatOpen("TIN NHẮN MỚI", "🤝 " + f.name, "Messenger · vừa xong"); say("them", "Ơi cứu mình với!! Cho mình mượn 30 điểm gấp, mình sắp bị nuốt rồi 😭"); say("them", "Chuyển nhanh nha, tí mình trả gấp đôi"); }
+  else { chatOpen("CUỘC GỌI VIDEO", "🤝 " + f.name, "📹 Cuộc gọi video 4 giây · hình hơi mờ · tự ngắt"); say("sys", "(Thấy mặt " + f.name + " vài giây, tiếng rè, rồi cuộc gọi tắt)"); say("them", "Mạng yếu quá. Chuyển mình 30 điểm vào đây gấp nhé, đang cần lắm!"); }
+  const send = () => { const amt = Math.min(30, Math.floor(me.score - 8)); gain(-amt);
+    if (real) { f.score += amt; G.ev.repayAt = now() + 20; say("them", "Cảm ơn bạn nhiều, lát mình trả nha!");
+      chatEnd("", "Lần này đúng là bạn thật nên bạn sẽ được trả lại. Nhưng bạn chỉ may mắn: lần sau vẫn nên gọi xác minh trước khi chuyển.", SCAM.friend); }
+    else { G.stats.scamHit++; say("sys", "Một lúc sau, " + f.name + " nhắn: \"Ơ mình đâu có nhắn gì! Tài khoản mình bị hack rồi 😱\"");
+      learn("friend", SCAM.friend.lesson, SCAM.friend.src); chatEnd("bad", "Bạn mất " + amt + " điểm. " + SCAM.friend.lesson, SCAM.friend); } };
+  const call = () => { say("sys", "📞 Bạn gọi vào số điện thoại quen của " + f.name + "...");
+    if (real) { say("them", "Đúng mình đây, đang bị đuổi, cứu mình với!");
+      choices([{ t: "Chuyển 30 điểm (đã xác minh)", me: "Ok mình chuyển", fn: () => { G.stats.scamAvoid++; learn("friend", SCAM.friend.lesson, SCAM.friend.src); const amt = Math.min(30, Math.floor(me.score - 8)); gain(-amt); f.score += amt; G.ev.repayAt = now() + 20; chatEnd("good", "Bạn đã xác minh rồi mới giúp. Đó là cách làm đúng. Bạn sẽ được trả lại sau ít phút.", SCAM.friend); } },
+               { t: "Thôi, để bạn tự xoay", me: "Mình cũng đang khó, xin lỗi nha", fn: () => { G.stats.scamAvoid++; chatEnd("", "Bạn đã xác minh trước khi quyết định. Từ chối cũng là quyền của bạn.", SCAM.friend); } }]); }
+    else { G.stats.scamAvoid++; gain(10); say("them", "Hả? Mình đâu có nhắn! Cảm ơn bạn đã gọi, mình đổi mật khẩu ngay.");
+      learn("friend", SCAM.friend.lesson, SCAM.friend.src); chatEnd("good", "Gọi xác minh qua kênh khác đã cứu bạn. +10 điểm tỉnh táo.", SCAM.friend); } };
+  const ignore = () => { learn("friend", SCAM.friend.lesson, SCAM.friend.src);
+    chatEnd("", real ? "Hóa ra đó là bạn thật. Bỏ qua thì an toàn, nhưng gọi xác minh sẽ giúp bạn vừa an toàn vừa giúp được bạn." : "Bạn an toàn. Nên gọi báo cho bạn biết: tài khoản của bạn ấy có thể đã bị chiếm.", SCAM.friend); };
+  choices([{ t: "Chuyển 30 điểm", me: "Ok mình chuyển đây", fn: send }, { t: "📞 Gọi lại số quen để xác minh", fn: call }, { t: "Bỏ qua tin nhắn", fn: ignore }]);
+}
+
+function resetNpcs() { npcs.forEach((n) => { n.active = false; n.stage = 0; n.cool = 0; n.vUntil = 0; }); me.frozenUntil = 0; npcCtv.active = true; placeNear(npcCtv, 25, 45); }
+// Lịch sự kiện trong ván, trả về true nếu vừa mở hộp thoại
+function runEvents() {
+  const t = ROUND - G.timeLeft, E = G.ev; checkTask();
+  if (E.freezeAt && now() > E.freezeAt) { E.freezeAt = 0; freezeShield(); return true; }
+  if (E.repayAt && now() > E.repayAt) { E.repayAt = 0; gain(35); feed(G.friend.name + " đã trả bạn 35 điểm 🤝"); toast("🤝 " + G.friend.name + " trả lại 35 điểm", "", "good"); }
+  if (!E.f1 && t > 30 && !G.task) { E.f1 = 1; friendEvent(1); return true; }
+  if (!E.rent && t > 55) { E.rent = 1; npcRent.active = true; placeNear(npcRent, 22, 35); feed("Có lời mời mới: 💰 Thuê lá chắn"); }
+  if (!E.f2 && t > 115 && !G.task) { E.f2 = 1; friendEvent(2); return true; }
+  return false;
+}
+
+/* ============ LUẬT CHƠI ============ */
+const shielded = (e) => now() < e.shieldUntil;
+function infect(e, m) {
+  if (shielded(e)) return false;
+  m.grp.visible = true; resetMal(m);
+  if (e.backup) { e.backup = false; if (e === me) toast("💾 Bản sao lưu đã cứu bạn!", "Nhiễm mã độc nhưng dữ liệu được khôi phục, không mất điểm.", "good"); feed(e.name + " khôi phục từ bản sao lưu"); return true; }
+  const lost = Math.round(e.score * .35); e.score = Math.max(10, e.score - lost); spill(e.x, e.z, radius(e.score), lost, e);
+  if (e === me) { G.stats.mal++; learn("mal", MAL_LESSON); toast("💥 Nhiễm mã độc! Mất " + lost + " điểm", "Mã độc lây qua tệp lạ, phần mềm bẻ khóa. Lần sau hãy nhặt 🔐 hoặc 💾 trước.", "bad"); beep(120, .3, "sawtooth", .12); shake = .4; }
+  feed(e.name + " nhiễm mã độc, rò rỉ " + lost + " điểm", true); return true;
+}
+function pickItem(e, i) {
+  const it = items[i], d = ITEMS[it.kind];
+  if (!d.good) {
+    if (shielded(e) && e !== me) return; // bot có khiên bỏ qua
+    const lost = Math.round(e.score * .2); e.score = Math.max(8, e.score - lost); spill(it.x, it.z, 2, lost, e);
+    if (e === me) { G.stats.trap++; learn(it.kind, d.lesson, d.src); toast("⚠️ Dính bẫy \"" + d.label + "\" · mất " + lost + " điểm", withSrc(d.lesson, d.src), "bad"); beep(160, .25, "sawtooth", .1); shake = .25; }
+    else feed(e.name + " dính bẫy " + d.ico + " " + d.label, true);
+  } else if (it.kind === "fa2") { e.shieldUntil = Math.max(e.shieldUntil, now()) + 8; if (e === me) { learn("fa2", d.lesson); toast("🔐 Xác thực 2 lớp: bất tử 8 giây", d.lesson, "good"); beep(660, .15); } }
+  else if (it.kind === "patch") { e.speedUntil = Math.max(e.speedUntil, now()) + 8; if (e === me) { learn("patch", d.lesson); toast("🔄 Đã cập nhật bản vá: chạy nhanh 8 giây", d.lesson, "good"); beep(740, .15); } }
+  else if (it.kind === "backup") { e.backup = true; if (e === me) { learn("backup", d.lesson); toast("💾 Đã sao lưu dữ liệu", d.lesson, "good"); beep(600, .15); } }
+  else if (it.kind === "quiz") { if (e === me) { replaceItem(i); openQuiz(e); return; } else e.score = Math.min(MAX_SCORE, e.score + (Math.random() < .7 ? 25 : 0)); }
+  replaceItem(i);
+}
+
+function botThink(e) {
+  const r = radius(e.score); let best = null, bd = 1e9, flee = null, fd = 1e9;
+  for (const o of ents) { if (o === e || !o.alive) continue; const d = Math.hypot(o.x - e.x, o.z - e.z);
+    if (o.score > e.score * 1.15 && d < 26 && !shielded(e)) { if (d < fd) { fd = d; flee = o; } }
+    else if (e.score > o.score * 1.15 && d < 24 && !shielded(o) && d < bd) { bd = d; best = o; } }
+  if (flee) { e.ai.tx = e.x - (flee.x - e.x) * 3; e.ai.tz = e.z - (flee.z - e.z) * 3; return; }
+  if (best) { e.ai.tx = best.x; e.ai.tz = best.z; return; }
+  // nhỏ: tìm mã độc để đẩy vào đối thủ lớn (ít khi)
+  bd = 1e9; let tx = 0, tz = 0;
+  for (const it of items) { const d = Math.hypot(it.x - e.x, it.z - e.z); const ok = ITEMS[it.kind].good || (e.ai.gullible && Math.random() < .5); if (ok && d < 40 && d < bd) { bd = d; tx = it.x; tz = it.z; } }
+  for (const dr of drops) { const d = Math.hypot(dr.x - e.x, dr.z - e.z) - 6; if (d < bd) { bd = d; tx = dr.x; tz = dr.z; } }
+  for (let i = 0; i < FOOD_N; i += 3) { const f = foods[i], d = Math.hypot(f.x - e.x, f.z - e.z); if (d < bd) { bd = d; tx = f.x; tz = f.z; } }
+  e.ai.tx = tx; e.ai.tz = tz;
+}
+function avoidTraps(e) { // bot không cả tin vẫn né bẫy khi đi ngang
+  if (e.ai.gullible) return 0; let steer = 0; const r = radius(e.score);
+  for (const it of items) { if (ITEMS[it.kind].good) continue; const dx = it.x - e.x, dz = it.z - e.z, d = Math.hypot(dx, dz); if (d < r + 6) { const side = Math.sin(e.ang) * dz - Math.cos(e.ang) * dx; steer += side > 0 ? -1 : 1; } }
+  if (e.score >= BIG) for (const m of mals) { const dx = m.x - e.x, dz = m.z - e.z, d = Math.hypot(dx, dz); if (d < r + 7) { const side = Math.sin(e.ang) * dz - Math.cos(e.ang) * dx; steer += side > 0 ? -1.5 : 1.5; } }
+  return steer;
+}
+
+let shake = 0;
+function step(dt) {
+  clockT += dt; G.timeLeft -= dt; G.boostCd = Math.max(0, G.boostCd - dt);
+  // ---- di chuyển người chơi
+  const turn = (keys["arrowleft"] || keys["a"] ? 1 : 0) - (keys["arrowright"] || keys["d"] ? 1 : 0) - joy.x;
+  const fwd = (keys["arrowup"] || keys["w"] ? 1 : 0) - (keys["arrowdown"] || keys["s"] ? 1 : 0) - joy.y;
+  if (keys["shift"]) boost();
+  if (keys["e"]) scan();
+  G.scanCd = Math.max(0, G.scanCd - dt);
+  if (runEvents()) return;
+  for (const e of ents) {
+    if (!e.alive) continue; const r = radius(e.score);
+    const sp = (24 / (1 + r * .09)) * (now() < e.speedUntil ? 1.7 : 1);
+    if (e === me) { const frozen = now() < (e.frozenUntil || 0); e.ang += (frozen ? 0 : clamp(turn, -1, 1)) * 2.6 * dt; const f = frozen ? 0 : clamp(fwd, -1, 1); e.x += Math.sin(e.ang) * sp * f * dt; e.z += Math.cos(e.ang) * sp * f * dt; }
+    else { e.ai.t -= dt; if (e.ai.t <= 0) { e.ai.t = rnd(.25, .5); botThink(e); }
+      const want = Math.atan2(e.ai.tx - e.x, e.ai.tz - e.z); let da = ((want - e.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI; da += avoidTraps(e) * .6;
+      e.ang += clamp(da, -1, 1) * 3 * dt; e.x += Math.sin(e.ang) * sp * .9 * dt; e.z += Math.cos(e.ang) * sp * .9 * dt; }
+    e.x = clamp(e.x, -MAP + r, MAP - r); e.z = clamp(e.z, -MAP + r, MAP - r);
+    // ăn gói dữ liệu
+    const er = r + .8;
+    for (let i = 0; i < FOOD_N; i++) { const f = foods[i]; if (Math.abs(f.x - e.x) < er && Math.abs(f.z - e.z) < er && Math.hypot(f.x - e.x, f.z - e.z) < er) { e.score = Math.min(MAX_SCORE, e.score + f.v); foods[i] = newFood(); if (e === me) { beep(520 + Math.random() * 200, .04, "sine", .03); if (G.task) G.task.got++; } } }
+    for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; if (d.ign === e && now() < d.ignT) continue; if (Math.hypot(d.x - e.x, d.z - e.z) < r + 1.2) { e.score = Math.min(MAX_SCORE, e.score + d.v); drops.splice(i, 1); } }
+    for (let i = 0; i < items.length; i++) { const it = items[i]; if (Math.hypot(it.x - e.x, it.z - e.z) < r + 1.4) { pickItem(e, i); if (G.paused) return; } }
+    if (e === me) for (const n of npcs) { if (n.active && now() > n.cool && Math.hypot(n.x - e.x, n.z - e.z) < r + 2.6) { n.cool = now() + 6; n.talk(n); return; } }
+  }
+  // ---- mã độc
+  for (const m of mals) {
+    m.x += m.vx * dt; m.z += m.vz * dt; const sp = Math.hypot(m.vx, m.vz); const decay = sp > 3 ? Math.pow(.35, dt) : 1; m.vx *= decay; m.vz *= decay;
+    if (Math.abs(m.x) > MAP - 2) { m.vx *= -1; m.x = clamp(m.x, -MAP + 2, MAP - 2); } if (Math.abs(m.z) > MAP - 2) { m.vz *= -1; m.z = clamp(m.z, -MAP + 2, MAP - 2); }
+    for (const e of ents) { if (!e.alive) continue; const r = radius(e.score), dx = m.x - e.x, dz = m.z - e.z, d = Math.hypot(dx, dz);
+      if (d < r + 1.8) {
+        if (e.score < BIG) { const k = (now() < e.speedUntil ? 52 : 40); m.vx = dx / (d || 1) * k; m.vz = dz / (d || 1) * k; m.x = e.x + dx / (d || 1) * (r + 2); m.z = e.z + dz / (d || 1) * (r + 2); m.kicker = e; m.kickT = now(); if (e === me) beep(300, .08, "triangle"); }
+        else if (infect(e, m)) { if (m.kicker && m.kicker !== e && now() - m.kickT < 4) { m.kicker.score = Math.min(MAX_SCORE, m.kicker.score + 15); feed(m.kicker.name + " đẩy mã độc trúng " + e.name); if (m.kicker === me) toast("🎯 Bạn đẩy mã độc trúng " + e.name + " +15", "", "good"); } }
+      } }
+  }
+  // ---- điểm rò rỉ
+  for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.x += d.vx * dt; d.z += d.vz * dt; d.vx *= Math.pow(.08, dt); d.vz *= Math.pow(.08, dt); d.x = clamp(d.x, -MAP + 1, MAP - 1); d.z = clamp(d.z, -MAP + 1, MAP - 1); if (now() > d.exp) drops.splice(i, 1); }
+  // ---- ăn nhau
+  for (const a of ents) for (const b of ents) {
+    if (a === b || !a.alive || !b.alive) continue;
+    if (a.score > b.score * 1.15 && !shielded(b) && Math.hypot(a.x - b.x, a.z - b.z) < radius(a.score) * .85) {
+      a.score = Math.min(MAX_SCORE, a.score + Math.round(b.score * .5));
+      feed(a.name + " nuốt " + b.name, b === me);
+      if (b === me) { endGame("Bạn đã bị " + a.name + " nuốt mất!"); return; }
+      respawnBot(b); if (a === me) { toast("🍽️ Bạn nuốt " + b.name, "", "good"); beep(440, .2, "triangle"); }
+    }
+  }
+  if (G.timeLeft <= 0) endGame("Hết giờ!");
+}
+
+/* ============ VẼ ============ */
+const camPos = new THREE.Vector3(0, 40, -40);
+function draw(dt) {
+  const t = performance.now() / 1000;
+  for (let i = 0; i < FOOD_N; i++) { const f = foods[i]; dummy.position.set(f.x, .7 + Math.sin(t * 2 + f.s) * .2, f.z); dummy.rotation.set(t + f.s, t * .7 + f.s, 0); const s = f.v > 1 ? 1.4 : 1; dummy.scale.set(s, s, s); dummy.updateMatrix(); foodMesh.setMatrixAt(i, dummy.matrix); }
+  foodMesh.instanceMatrix.needsUpdate = true;
+  dropMesh.count = drops.length; drops.forEach((d, i) => { dummy.position.set(d.x, .8, d.z); dummy.rotation.set(0, t * 3 + i, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); dropMesh.setMatrixAt(i, dummy.matrix); }); dropMesh.instanceMatrix.needsUpdate = true;
+  for (const e of ents) { const r = radius(e.score); e.m.grp.position.set(e.x, r, e.z); e.m.grp.scale.setScalar(r); e.m.grp.rotation.y = e.ang; e.m.grp.visible = e.alive;
+    e.m.ring.visible = shielded(e); e.m.ring.rotation.z = t * 2; e.m.body.material.emissiveIntensity = now() < e.speedUntil ? .45 : .12;
+    e.m.label.position.set(e.x, r * 2 + 1.4, e.z); e.m.label.visible = e.alive; }
+  const myBig = me && me.score >= BIG;
+  for (const m of mals) { m.grp.position.set(m.x, 1.8, m.z); m.grp.rotation.y += dt * (1 + Math.hypot(m.vx, m.vz) * .2); m.ring.material.color.setHex(myBig ? 0xff4d6a : 0x4ee39a); }
+  for (const it of items) { it.grp.position.set(it.x, 0, it.z); it.box.rotation.y = t * 1.2; it.box.position.y = 1.6 + Math.sin(t * 2 + it.x) * .25; it.vs.visible = now() < (it.vUntil || 0); }
+  for (const n of npcs) { n.grp.visible = n.active; n.grp.position.set(n.x, 0, n.z); n.core.rotation.y = t; n.vs.visible = now() < (n.vUntil || 0); }
+  if (me) { const r = radius(me.score), dist = 14 + r * 3.2, h = 9 + r * 2.2;
+    const tgt = new THREE.Vector3(me.x - Math.sin(me.ang) * dist, h, me.z - Math.cos(me.ang) * dist);
+    camPos.lerp(tgt, 1 - Math.pow(.002, dt)); camera.position.copy(camPos);
+    if (shake > 0) { camera.position.x += rnd(-1, 1) * shake * 3; camera.position.y += rnd(-1, 1) * shake * 3; shake = Math.max(0, shake - dt); }
+    camera.lookAt(me.x + Math.sin(me.ang) * 6, r, me.z + Math.cos(me.ang) * 6); }
+  renderer.render(scene, camera);
+}
+const rc = $("radar").getContext("2d");
+let hudT = 0;
+function hud() {
+  if (!me) return;
+  $("score").textContent = Math.floor(me.score);
+  const s = Math.max(0, Math.ceil(G.timeLeft)); $("timer").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  const b = []; const n = now();
+  if (n < me.shieldUntil) b.push(`<span class="buff" style="border-color:var(--green)">🔐 ${Math.ceil(me.shieldUntil - n)}s</span>`);
+  if (n < me.speedUntil) b.push(`<span class="buff" style="border-color:var(--cyan)">⚡ ${Math.ceil(me.speedUntil - n)}s</span>`);
+  if (me.backup) b.push(`<span class="buff" style="border-color:#7cc4ff">💾 Có bản sao lưu</span>`);
+  if (n < (me.frozenUntil || 0)) b.push(`<span class="buff" style="border-color:var(--red)">🚫 Lá chắn bị phong tỏa ${Math.ceil(me.frozenUntil - n)}s</span>`);
+  if (G.task) b.push(`<span class="buff" style="border-color:var(--amber)">💼 Nhiệm vụ ${G.task.got}/${G.task.need} · ${Math.max(0, Math.ceil(G.task.until - n))}s</span>`);
+  b.push(`<span class="buff" style="border-color:${me.score >= BIG ? "var(--red)" : "var(--green)"}">${me.score >= BIG ? "Tránh xa mã độc" : "Húc mã độc để đẩy"}</span>`);
+  $("buffs").innerHTML = b.join("");
+  const sc = $("scan"); sc.disabled = G.scanCd > 0; sc.innerHTML = G.scanCd > 0 ? Math.ceil(G.scanCd) + "s" : "🔍 TRA<br>CỨU";
+  const bt = $("boost"); bt.disabled = G.boostCd > 0; bt.innerHTML = G.boostCd > 0 ? Math.ceil(G.boostCd) + "s" : "⚡ TĂNG<br>TỐC";
+  const rank = ents.filter((e) => e.alive).sort((a, b) => b.score - a.score);
+  $("lb").innerHTML = rank.slice(0, 8).map((e, i) => `<div class="lb-row${e === me ? " me" : ""}"><span>${i + 1}. ${e === G.friend ? "🤝 " : ""}${e.name.replace(/[<>&]/g, "")}</span><span>${Math.floor(e.score)}</span></div>`).join("") +
+    (rank.indexOf(me) >= 8 ? `<div class="lb-row me"><span>${rank.indexOf(me) + 1}. Bạn</span><span>${Math.floor(me.score)}</span></div>` : "");
+  // radar
+  const W = 260, k = W / 2 / MAP; rc.clearRect(0, 0, W, W); rc.save(); rc.beginPath(); rc.arc(130, 130, 128, 0, 7); rc.clip();
+  const P = (x, z) => [130 - x * k, 130 - z * k];
+  items.forEach((it) => { const [x, y] = P(it.x, it.z); rc.fillStyle = ITEMS[it.kind].good ? "#4ee39a" : "#ff9d5c"; rc.fillRect(x - 3, y - 3, 6, 6); });
+  npcs.forEach((nn) => { if (!nn.active) return; const [x, y] = P(nn.x, nn.z); rc.fillStyle = "#ffc24a"; rc.beginPath(); rc.arc(x, y, 6, 0, 7); rc.fill(); rc.strokeStyle = "#07111f"; rc.lineWidth = 2; rc.stroke(); });
+  mals.forEach((m) => { const [x, y] = P(m.x, m.z); rc.fillStyle = "#c77dff"; rc.beginPath(); rc.arc(x, y, 4, 0, 7); rc.fill(); });
+  ents.forEach((e) => { if (e === me) return; const [x, y] = P(e.x, e.z); rc.fillStyle = e.score > me.score * 1.15 ? "#ff4d6a" : "#9fb6d6"; rc.beginPath(); rc.arc(x, y, 2.5 + radius(e.score) * .6, 0, 7); rc.fill(); });
+  const [mx, my] = P(me.x, me.z); rc.translate(mx, my); rc.rotate(-me.ang + Math.PI); rc.fillStyle = "#ffc24a"; rc.beginPath(); rc.moveTo(0, -9); rc.lineTo(6, 6); rc.lineTo(-6, 6); rc.fill(); rc.restore();
+}
+
+/* ============ VÒNG LẶP ============ */
+let last = performance.now();
+function loop(t) {
+  const dt = Math.min(.05, (t - last) / 1000); last = t;
+  if (G.playing && !G.paused) step(dt);
+  draw(dt); hudT -= dt; if (hudT <= 0) { hud(); hudT = .1; }
+  requestAnimationFrame(loop);
+}
+
+/* ============ BẮT ĐẦU / KẾT THÚC ============ */
+function clearEnts() { for (const e of ents) { scene.remove(e.m.grp); scene.remove(e.m.label); } ents.length = 0; }
+function startGame() {
+  const name = ($("name").value.trim() || "Lá Chắn").slice(0, 16); store.set("lcs_name", name);
+  clearEnts(); drops = []; clockT = 0;
+  Object.assign(G, { playing: true, paused: false, timeLeft: ROUND, boostCd: 0, scanCd: 0, stats: NEW_STATS(), lessons: new Map(), ev: {}, task: null });
+  me = spawnEnt(name, 0xffc24a, false); me.x = 0; me.z = 0;
+  BOT_NAMES.slice(0, BOT_N).forEach((n, i) => spawnEnt(n, COLORS[i % COLORS.length], true));
+  mals.forEach(resetMal);
+  G.friend = ents[1 + Math.floor(Math.random() * BOT_N)];
+  resetNpcs();
+  $("start").hidden = true; $("end").hidden = true; beep(660, .1); beep(990, .15);
+  toast("Thu gom gói dữ liệu, đọc kỹ nhãn trước khi nhặt vật phẩm!", "Bạn thân của bạn trong ván này là 🤝 " + G.friend.name + ". Dùng 🔍 Tra cứu khi gặp lời mời lạ.");
+}
+function endGame(title) {
+  G.playing = false; const rank = ents.filter((e) => e.alive).sort((a, b) => b.score - a.score).indexOf(me) + 1;
+  const best = Math.max(Number(store.get("lcs_best", 0)) || 0, Math.floor(me.score)); store.set("lcs_best", best);
+  $("endTitle").textContent = title; $("endSub").textContent = "Điểm cao nhất của bạn trên máy này: " + best;
+  $("sScore").textContent = Math.floor(me.score); $("sRank").textContent = rank + "/" + ents.length; $("sQuiz").textContent = G.stats.quizOk + "/" + G.stats.quizN; $("sTrap").textContent = G.stats.trap + G.stats.scamHit; $("sSafe").textContent = G.stats.scamAvoid;
+  G.task = null; $("chat").hidden = true; $("quiz").hidden = true;
+  const L = [...G.lessons.values()];
+  [{ text: SCAM.ctv.lesson, src: SCAM.ctv.src }, { text: ITEMS.fa2.lesson }, { text: MAL_LESSON }].forEach((x) => { if (L.length < 3 && !L.some((y) => y.text === x.text)) L.push(x); });
+  $("lessons").innerHTML = ""; L.slice(0, 7).forEach((x) => { const li = document.createElement("li"); li.textContent = x.text; if (x.src) { const sm = document.createElement("small"); sm.className = "src"; sm.textContent = "Nguồn: " + x.src; li.append(sm); } $("lessons").append(li); });
+  $("end").hidden = false; $("again").focus();
+}
+$("name").value = store.get("lcs_name", "");
+$("play").onclick = startGame; $("again").onclick = startGame;
+$("name").addEventListener("keydown", (e) => { if (e.key === "Enter") startGame(); });
+// cảnh nền trước khi chơi: vài bot chạy demo
+BOT_NAMES.slice(0, 6).forEach((n, i) => spawnEnt(n, COLORS[i], true));
+me = null; camera.position.set(0, 70, -90); camera.lookAt(0, 0, 0);
+(function demo() { let prev = performance.now(); function d(t) { if (G.playing) return; const dt = Math.min(.05, (t - prev) / 1000); prev = t; clockT += dt; for (const e of ents) { e.ai.t -= dt; if (e.ai.t <= 0) { e.ai.t = .5; botThink(e); } const want = Math.atan2(e.ai.tx - e.x, e.ai.tz - e.z); e.ang += clamp(((want - e.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI, -1, 1) * 2 * dt; e.x = clamp(e.x + Math.sin(e.ang) * 10 * dt, -MAP, MAP); e.z = clamp(e.z + Math.cos(e.ang) * 10 * dt, -MAP, MAP); } const a = t / 9000; camera.position.set(Math.sin(a) * 110, 70, Math.cos(a) * 110); camera.lookAt(0, 0, 0); requestAnimationFrame(d); } requestAnimationFrame(d); })();
+requestAnimationFrame(loop);
+</script>
