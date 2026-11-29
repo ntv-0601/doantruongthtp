@@ -10,9 +10,6 @@
   <script src="js/dt-auth.js"></script>
   <script src="js/dt-qr.js"></script>
   <script src="js/dt-diem.js"></script>
-  <script src="js/game-kichban.js"></script>
-  <script src="js/game-nganhang.js"></script>
-  <script src="js/dt-game.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}
@@ -52,81 +49,6 @@
 .cay{margin:0;flex:0 0 72px;display:grid;justify-items:center;gap:2px;scroll-snap-align:start}
 .cay svg{width:60px;height:70px}
 .cay figcaption{display:grid;justify-items:center;font-size:.8rem;line-height:1.2}
-/* ---------- Game Thoát bẫy lừa đảo ---------- */
-.game-box{display:grid;gap:14px}
-.game-intro{padding:20px 20px 18px;display:grid;gap:10px}
-.game-intro h3{font:800 1.5rem/1.1 var(--font-num);text-transform:uppercase}
-.game-intro p{margin:0}
-.game-map{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
-.phong{appearance:none;text-align:left;display:grid;gap:4px;padding:14px;border-radius:var(--r);border:1.5px dashed var(--stitch);background:var(--patch);color:var(--ink);cursor:pointer;font:inherit;position:relative}
-.phong .so{font:800 1.6rem/1 var(--font-num);color:var(--field-text)}
-.phong b{font:800 1.05rem/1.15 var(--font-num);text-transform:uppercase}
-.phong small{color:var(--ink-2)}
-.phong .tt{font:700 .74rem/1.2 var(--font-label);text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2)}
-.phong.qua{border-style:solid;border-color:var(--up)}
-.phong.qua .tt{color:var(--up)}
-.phong.khoa{opacity:.55;cursor:not-allowed}
-.phong .kho{font-size:.75rem;color:var(--ink-2)}
-.g-nhan{display:inline-block;font:700 .72rem/1 var(--font-label);text-transform:uppercase;letter-spacing:.06em;padding:4px 7px;border-radius:5px;justify-self:start}
-.g-nhan.that{background:rgba(31,157,85,.16);color:#16794A}
-.g-nhan.gia{background:rgba(200,16,46,.12);color:#A30D25}
-#duyet-overlay-body select,#duyet-overlay-body input{width:100%}
-.game-overlay{position:fixed;inset:0;z-index:72;background:var(--paper);overflow:auto;display:grid;grid-template-rows:auto 1fr}
-.g-dau{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;background:var(--field);color:#fff}
-.g-dau b{font:800 1rem/1.2 var(--font-num);text-transform:uppercase}
-.g-dau .btn{background:#fff;color:#0B2552;border-color:#fff}
-.g-noi{width:min(560px,100%);margin:0 auto;padding:14px 16px 40px;display:grid;gap:12px;align-content:start}
-.g-thanh{display:flex;align-items:center;gap:10px}
-.g-tien{display:flex;gap:4px;flex:1}
-.g-tien i{flex:1;height:6px;border-radius:99px;background:var(--line)}
-.g-tien i.dung{background:var(--up)}.g-tien i.nua{background:#E0A800}.g-tien i.sai{background:var(--red)}
-.g-diem{font:700 .85rem var(--font-label);white-space:nowrap}
-.phone{border-radius:20px;border:6px solid #0B2552;background:#fff;overflow:hidden;box-shadow:0 8px 24px rgba(11,37,82,.15)}
-.ph-dau{display:grid;gap:1px;padding:10px 14px;background:#EEF3FA;border-bottom:1px solid #D8E1EE}
-.ph-dau b{font-size:.98rem;color:#0B2552}
-.ph-dau small{color:#5A6B85;font-size:.78rem}
-.ph-kenh{font:700 .68rem/1 var(--font-label);text-transform:uppercase;letter-spacing:.08em;color:#1A6FB0}
-.k-sms .ph-kenh,.k-goi .ph-kenh{color:#1F9D55}.k-telegram .ph-kenh{color:#2A9BD8}.k-facebook .ph-kenh{color:#3B5998}.k-email .ph-kenh{color:#C8102E}
-.ph-than{display:grid;gap:8px;padding:14px;background:#fff}
-.bubble{justify-self:start;max-width:92%;padding:10px 12px;border-radius:14px 14px 14px 4px;background:#EEF3FA;color:#14213D;line-height:1.5;font-size:.95rem;overflow-wrap:anywhere}
-.k-web .bubble,.k-app .bubble,.k-email .bubble{border-radius:8px;justify-self:stretch;max-width:100%;background:#F7F9FC;border:1px solid #E1E7F0}
-.k-goi .bubble{background:#0B2552;color:#fff}
-.doan{appearance:none;font:inherit;color:inherit;background:transparent;border:0;border-bottom:2px dashed #1A6FB0;padding:0 1px;cursor:pointer;text-align:left;line-height:1.6}
-.doan[aria-pressed="true"]{background:#FFE58F;border-bottom-style:solid}
-.doan.dung{background:rgba(31,157,85,.22);border-bottom:2px solid #1F9D55}
-.doan.sai{background:rgba(200,16,46,.15);border-bottom:2px solid #C8102E;text-decoration:line-through}
-.doan.bosot{outline:2px solid #E0A800;border-radius:3px}
-.g-hoi{font-weight:700;margin:0}
-.g-traloi{display:grid;gap:8px}
-.g-chon{appearance:none;text-align:left;font:inherit;padding:12px 14px;border-radius:10px;border:1.5px solid var(--stitch);background:var(--patch);color:var(--ink);cursor:pointer;line-height:1.4}
-.g-chon.dung{border-color:#1F9D55;background:rgba(31,157,85,.12)}
-.g-chon.sai{border-color:#C8102E;background:rgba(200,16,46,.10)}
-.g-phanhoi{display:grid;gap:10px}
-.g-kq{padding:12px 14px;border-radius:10px;border-left:5px solid;display:grid;gap:4px}
-.g-kq p{margin:0}
-.g-kq.dung{border-color:#1F9D55;background:rgba(31,157,85,.10)}.g-kq.nua{border-color:#E0A800;background:rgba(224,168,0,.12)}.g-kq.sai{border-color:#C8102E;background:rgba(200,16,46,.08)}
-.g-giai{margin:4px 0 0;padding-left:18px;display:grid;gap:4px}
-.g-hoc{margin:0;padding:10px 12px;border-radius:10px;background:var(--patch);border:1.5px dashed var(--stitch)}
-.g-tongket{display:grid;justify-items:center;text-align:center;gap:6px;padding:18px;border-radius:var(--r);background:var(--patch)}
-.g-tongket.qua{border:2px solid #1F9D55}.g-tongket.truot{border:2px solid #E0A800}
-.g-so{font:800 2.8rem/1 var(--font-num);color:var(--field-text)}
-.g-nguyentac ol{margin:6px 0 0;padding-left:20px;display:grid;gap:4px}
-.g-kt{display:grid;gap:14px}
-.g-kt fieldset{border:1.5px dashed var(--stitch);border-radius:10px;padding:10px 12px;display:grid;gap:6px;margin:0}
-.g-kt legend{font-weight:700;padding:0 4px}
-/* Nút chọn (radio) trong bài kiểm tra: ghi đè kiểu ô nhập chung của trang (rộng 100%) */
-.g-kt input[type=radio]{width:20px;height:20px;flex:0 0 20px;margin:2px 0 0;padding:0;border:0;box-shadow:none;accent-color:var(--field)}
-.g-lc{display:flex;gap:10px;align-items:flex-start;justify-content:flex-start;text-align:left;line-height:1.45;cursor:pointer;padding:8px 10px;border-radius:8px;font:400 1rem var(--font-body);text-transform:none;letter-spacing:0;color:var(--ink)}
-.g-lc span{flex:1;min-width:0}
-.g-lc:hover{background:rgba(26,111,176,.08)}
-.g-lc:has(input:checked){background:rgba(26,111,176,.14)}
-.g-kt legend{color:var(--ink);font:700 1rem/1.4 var(--font-body);text-transform:none;letter-spacing:0}
-.g-sao{display:flex;gap:6px;flex-wrap:wrap}
-.g-sao label{display:grid;justify-items:center;gap:2px;cursor:pointer;padding:6px 12px;border:1.5px solid var(--stitch);border-radius:8px;color:var(--ink);font:600 1rem var(--font-body)}
-.g-the{display:grid;gap:6px;justify-items:center;text-align:center;padding:24px 18px;border-radius:18px;background:linear-gradient(135deg,#14558C,#1A6FB0);color:#fff}
-.g-the .label{color:#FFE58F}
-.g-the-ten{font:900 clamp(1.6rem,6vw,2.2rem)/1.05 var(--font-num);text-transform:uppercase}
-.g-the .meter-note{color:#DCE8F5}
 .admin .adm-blk{display:grid;gap:9px;align-content:start;min-width:0}
 .admin .adm-blk select,.admin .adm-blk input{width:100%}
 </style>
@@ -654,17 +576,6 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
       <div class="acct" id="dd-box"></div>
     </section>
 
-    <section class="block" id="thoatbay" aria-labelledby="tb-title">
-      <hr class="seam-line">
-      <div class="head" style="margin-top:28px">
-        <div>
-          <h2 id="tb-title">Thoát bẫy lừa đảo</h2>
-          <p>5 phòng thử thách về các thủ đoạn lừa đảo trực tuyến nhắm vào học sinh. Hưởng ứng phong trào Bình dân học vụ số.</p>
-        </div>
-      </div>
-      <div id="game-box" class="game-box"></div>
-    </section>
-
     <section class="block" id="taikhoan" aria-labelledby="tk-title">
       <hr class="seam-line">
       <div class="head" style="margin-top:28px">
@@ -701,7 +612,11 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
         <div class="adm-blk" id="adm-qr"></div>
         <div class="adm-blk" id="adm-diem"></div>
         <div class="adm-blk" id="adm-baocao"></div>
-        <div class="adm-blk" id="adm-game"></div>
+        <div class="adm-blk" id="adm-game-link">
+          <h3>Game Thoát bẫy lừa đảo</h3>
+          <p class="meter-note">Trò chơi đã được tách sang trang riêng để giao diện gọn hơn. Ban Chấp hành vẫn giữ toàn quyền duyệt ngân hàng tình huống, mở/khóa phòng và xuất dữ liệu Excel ngay tại trang trò chơi (tự động giữ phiên đăng nhập Admin).</p>
+          <a class="btn btn-go" href="thoatbay.html#admin" style="text-decoration:none;justify-self:start">Mở bảng điều khiển game</a>
+        </div>
         <form id="f-duty" autocomplete="off">
           <h3>Phân công trực tuần</h3>
           <div class="two">
@@ -1447,7 +1362,6 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
     S.canWrite=hoSo?true:null;
     S.openForm=null; S.attachOpen=null;
     langNgheRieng();
-    if (window.DTGame) { try { DTGame.khiDoiPhien(); } catch (e) { console.warn(e); } }
     renderAll();
     if (hoSo) toast("Xin chào "+(hoSo.hoTen||hoSo.username)+" ("+ROLE_LABEL[myRole().key]+")");
   }
@@ -1883,7 +1797,6 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
     // Module mới (P0, P1)
     if (window.DT && window.DTQR){ DTQR.renderDoanVien(); DTQR.renderAdmin(); DTQR.xuLyCho(); }
     if (window.DT && window.DTDiem){ DTDiem.renderCay(); DTDiem.renderAdmin(); DTDiem.renderBaoCao(); }
-    if (window.DT && window.DTGame){ DTGame.render(); }
   }
 
 
