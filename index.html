@@ -726,12 +726,12 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
             </table>
           </div>
           <div class="imp-tools" id="local-data-tools" hidden>
-            <!-- Nút thay thế phần TẢI JSON -->
             <label for="upload-excel" class="btn-upload">
               <i class="fas fa-file-excel"></i> TẢI LÊN FILE EXCEL
             </label>
-          <input type="file" id="upload-excel" accept=".xlsx, .xls" style="display: none;" />
+            <input type="file" id="upload-excel" accept=".xlsx, .xls" style="display: none;" />
             <button class="btn btn-ghost" type="button" id="btn-migrate">Chuyển tài khoản cũ sang đăng nhập bảo mật</button>
+            <button class="btn btn-ghost" type="button" id="btn-migrate-pass">Cập nhật DB: Bật đổi MK lần đầu</button>
             <p class="meter-note" style="width:100%">File Excel: cột A tên tài khoản, B mật khẩu (≥ 6 ký tự), C vai trò, D lớp, E họ tên. Dòng 1 là tiêu đề.</p>
           </div>
         </form>
@@ -1373,16 +1373,17 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
     const msg=h("div",{class:"msg"});
     const uIn=h("input",{id:"m-login-u",name:"username",required:true,placeholder:"Tên tài khoản do Ban Chấp hành cấp",autocomplete:"username"});
     const pIn=h("input",{id:"m-login-p",name:"password",type:"password",required:true,placeholder:"Nhập mật khẩu",autocomplete:"current-password"});
-    h("button", {
-  class: "mini-del",
-  type: "button",
-  style: "justify-self:start;padding:0;text-decoration:underline",
-  onclick: () => { closeLoginModal(); openForgotPasswordModal(uIn.value); }
-}, "Quên mật khẩu?")
+    const forgotBtn=h("button",{
+      class:"mini-del",
+      type:"button",
+      style:"justify-self:start;padding:0;text-decoration:underline",
+      onclick:()=>{ closeLoginModal(); openForgotPasswordModal(uIn.value); }
+    },"Quên mật khẩu?");
     const close=h("button",{class:"btn btn-ghost",type:"button",onclick:closeLoginModal},"Đóng");
     const f=h("form",{class:"reg-form",style:"border:0;padding:0;margin:0"},
       h("label",{},"Tên đăng nhập",uIn),
       h("label",{},"Mật khẩu",pIn),
+      forgotBtn,
       msg,
       h("div",{class:"row-btn"},
         h("button",{class:"btn btn-go",type:"submit"},"Đăng nhập"),
@@ -1402,6 +1403,151 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
   }
   function closeLoginModal(){ const m=$("login-modal"); if (m) m.remove(); }
 
+  /* ---------- Hộp thoại Quên mật khẩu ---------- */
+  function openForgotPasswordModal(prefillUser){
+    if ($("forgot-modal")) return;
+    const msg=h("div",{class:"msg"});
+    const uIn=h("input",{required:true,maxlength:"32",value:(prefillUser||"").trim(),placeholder:"Tên tài khoản, vd codo1"});
+    const nameIn=h("input",{required:true,maxlength:"80",placeholder:"Họ và tên đầy đủ của bạn"});
+    const lopIn=h("input",{maxlength:"15",placeholder:"Lớp (nếu có), vd 11A2"});
+    const close=h("button",{class:"btn btn-ghost",type:"button",onclick:()=>$("forgot-modal")?.remove()},"Đóng");
+    const f=h("form",{class:"reg-form",style:"border:0;padding:0;margin:0"},
+      h("label",{},"Tên đăng nhập",uIn),
+      h("label",{},"Họ và tên",nameIn),
+      h("label",{},"Lớp",lopIn),
+      msg,
+      h("div",{class:"row-btn"},
+        h("button",{class:"btn btn-go",type:"submit"},"Gửi yêu cầu cấp lại"),
+        close
+      )
+    );
+    f.addEventListener("submit",async e=>{
+      e.preventDefault();
+      const username=uIn.value.trim().toLowerCase();
+      const hoTen=nameIn.value.trim();
+      const lop=lopIn.value.trim().toUpperCase();
+      if (!/^[a-z0-9_.-]{3,32}$/.test(username)){ msg.textContent="Tên đăng nhập gồm 3–32 ký tự chữ thường, số, dấu chấm hoặc gạch dưới."; return; }
+      if (hoTen.length<2){ msg.textContent="Vui lòng nhập đầy đủ họ và tên."; return; }
+      const btn=f.querySelector('button[type="submit"]'); btn.disabled=true; msg.textContent="Đang gửi yêu cầu…";
+      try{
+        if (window.DTAuth && typeof DTAuth.guiYeuCauQuenMatKhau==="function"){
+          await DTAuth.guiYeuCauQuenMatKhau({username,hoTen,lop});
+        } else {
+          await S.db.collection("quenMatKhau").add({
+            username, hoTen, lop, trangThai:"cho",
+            taoLuc:firebase.firestore.FieldValue.serverTimestamp()
+          });
+        }
+        $("forgot-modal")?.remove();
+        toast("Đã gửi yêu cầu cấp lại mật khẩu tới Ban Chấp hành.");
+      }catch(err){
+        btn.disabled=false;
+        msg.textContent=(window.DTAuth && DTAuth.loiTiengViet)?DTAuth.loiTiengViet(err):"Chưa gửi được yêu cầu. Kiểm tra lại thông tin.";
+      }
+    });
+    const backdrop=h("div",{id:"forgot-modal",class:"modal-backdrop",role:"dialog","aria-modal":"true",onclick:e=>{if(e.target===backdrop)backdrop.remove();}},
+      h("div",{class:"patch modal-card"},
+        h("div",{class:"modal-head"},h("h3",{text:"Quên mật khẩu"})),
+        h("p",{style:"margin:0;color:var(--ink-2);font-size:.92rem",text:"Nhập đúng tên tài khoản và họ tên. Ban Chấp hành sẽ kiểm tra và cấp mật khẩu tạm cho bạn."}),
+        f
+      )
+    );
+    document.body.append(backdrop);
+    setTimeout(()=>uIn.focus(),30);
+  }
+
+  /* ---------- Hộp thoại Đổi mật khẩu (chủ động) ---------- */
+  function openChangePasswordModal(){
+    if ($("chgpass-modal") || !S.currentUser) return;
+    const msg=h("div",{class:"msg"});
+    const oldIn=h("input",{type:"password",required:true,placeholder:"Nhập mật khẩu hiện tại",autocomplete:"current-password"});
+    const newIn=h("input",{type:"password",required:true,minlength:"6",placeholder:"Mật khẩu mới (ít nhất 6 ký tự)",autocomplete:"new-password"});
+    const reIn=h("input",{type:"password",required:true,minlength:"6",placeholder:"Nhập lại mật khẩu mới",autocomplete:"new-password"});
+    const close=h("button",{class:"btn btn-ghost",type:"button",onclick:()=>$("chgpass-modal")?.remove()},"Đóng");
+    const f=h("form",{class:"reg-form",style:"border:0;padding:0;margin:0"},
+      h("label",{},"Mật khẩu hiện tại",oldIn),
+      h("label",{},"Mật khẩu mới",newIn),
+      h("label",{},"Xác nhận mật khẩu mới",reIn),
+      msg,
+      h("div",{class:"row-btn"},h("button",{class:"btn btn-go",type:"submit"},"Lưu mật khẩu mới"),close)
+    );
+    f.addEventListener("submit",async e=>{
+      e.preventDefault();
+      if (newIn.value.length<6){ msg.textContent="Mật khẩu mới phải có ít nhất 6 ký tự."; return; }
+      if (newIn.value!==reIn.value){ msg.textContent="Hai lần nhập mật khẩu mới chưa khớp."; return; }
+      const btn=f.querySelector('button[type="submit"]'); btn.disabled=true; msg.textContent="Đang cập nhật…";
+      try{
+        if (window.DTAuth && typeof DTAuth.doiMatKhau==="function"){
+          await DTAuth.doiMatKhau(oldIn.value,newIn.value);
+        } else {
+          const u=firebase.auth().currentUser;
+          const cred=firebase.auth.EmailAuthProvider.credential(u.email,oldIn.value);
+          await u.reauthenticateWithCredential(cred);
+          await u.updatePassword(newIn.value);
+        }
+        $("chgpass-modal")?.remove();
+        toast("Đã đổi mật khẩu thành công.");
+      }catch(err){
+        btn.disabled=false;
+        msg.textContent=(window.DTAuth && DTAuth.loiTiengViet)?DTAuth.loiTiengViet(err):"Mật khẩu hiện tại không đúng hoặc phiên đã hết hạn.";
+      }
+    });
+    const backdrop=h("div",{id:"chgpass-modal",class:"modal-backdrop",role:"dialog","aria-modal":"true",onclick:e=>{if(e.target===backdrop)backdrop.remove();}},
+      h("div",{class:"patch modal-card"},
+        h("div",{class:"modal-head"},h("h3",{text:"Đổi mật khẩu"})),
+        f
+      )
+    );
+    document.body.append(backdrop);
+    setTimeout(()=>oldIn.focus(),30);
+  }
+
+  /* ---------- Hộp thoại Bắt buộc đổi mật khẩu lần đầu ---------- */
+  function openFirstLoginChangeModal(hoSo){
+    if ($("first-login-modal")) return;
+    const msg=h("div",{class:"msg"});
+    const newIn=h("input",{type:"password",required:true,minlength:"6",placeholder:"Mật khẩu mới (ít nhất 6 ký tự)",autocomplete:"new-password"});
+    const reIn=h("input",{type:"password",required:true,minlength:"6",placeholder:"Nhập lại mật khẩu mới",autocomplete:"new-password"});
+    const f=h("form",{class:"reg-form",style:"border:0;padding:0;margin:0"},
+      h("label",{},"Mật khẩu mới",newIn),
+      h("label",{},"Nhập lại mật khẩu mới",reIn),
+      msg,
+      h("div",{class:"row-btn"},
+        h("button",{class:"btn btn-go",type:"submit"},"Xác nhận đổi mật khẩu"),
+        h("button",{class:"btn btn-ghost",type:"button",onclick:()=>{ $("first-login-modal")?.remove(); doLogout(); }},"Đăng xuất")
+      )
+    );
+    f.addEventListener("submit",async e=>{
+      e.preventDefault();
+      if (newIn.value.length<6){ msg.textContent="Mật khẩu mới phải có ít nhất 6 ký tự."; return; }
+      if (newIn.value!==reIn.value){ msg.textContent="Hai lần nhập mật khẩu mới chưa khớp."; return; }
+      const btn=f.querySelector('button[type="submit"]'); btn.disabled=true; msg.textContent="Đang lưu mật khẩu mới…";
+      try{
+        if (window.DTAuth && typeof DTAuth.doiMatKhauLanDau==="function"){
+          await DTAuth.doiMatKhauLanDau(newIn.value);
+        } else {
+          await firebase.auth().currentUser.updatePassword(newIn.value);
+          await S.db.doc("users/"+hoSo.id).update({doiMatKhauLanDau:false});
+        }
+        if (S.currentUser) S.currentUser.doiMatKhauLanDau=false;
+        $("first-login-modal")?.remove();
+        toast("Đã cập nhật mật khẩu mới. Chào mừng bạn!");
+      }catch(err){
+        btn.disabled=false;
+        msg.textContent=(window.DTAuth && DTAuth.loiTiengViet)?DTAuth.loiTiengViet(err):"Chưa đổi được mật khẩu. Hãy đăng xuất và đăng nhập lại rồi thử lại.";
+      }
+    });
+    const backdrop=h("div",{id:"first-login-modal",class:"modal-backdrop",role:"dialog","aria-modal":"true"},
+      h("div",{class:"patch modal-card"},
+        h("div",{class:"modal-head"},h("h3",{text:"Đổi mật khẩu lần đầu"})),
+        h("p",{style:"margin:0;color:var(--ink-2);font-size:.92rem",text:"Để bảo mật tài khoản, bạn cần đặt mật khẩu riêng trước khi sử dụng hệ thống."}),
+        f
+      )
+    );
+    document.body.append(backdrop);
+    setTimeout(()=>newIn.focus(),30);
+  }
+
   function loginCard(){
     const card=h("article",{class:"patch"},
       h("span",{class:"label",style:"color:var(--field-text)",text:"Cổng đăng nhập"}),
@@ -1418,9 +1564,9 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
       ),
       msg,
       h("div",{class:"row-btn"},
-        h("button",{class:"btn btn-go",type:"submit"},"Đăng nhập")
-      ),
-      h("p",{class:"meter-note",text:"Quên mật khẩu: liên hệ Ban Chấp hành Đoàn trường."})
+        h("button",{class:"btn btn-go",type:"submit"},"Đăng nhập"),
+        h("button",{class:"btn btn-ghost",type:"button",onclick:()=>openForgotPasswordModal(uIn.value)},"Quên mật khẩu?")
+      )
     );
     f.addEventListener("submit",e=>{ e.preventDefault(); msg.textContent="Đang đăng nhập…"; doLogin(uIn.value,pIn.value,msg); });
     card.append(f);
@@ -1449,7 +1595,108 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
       viewer:"Chế độ Khách (chỉ xem). Đăng nhập tài khoản Admin, Cờ đỏ hoặc Đoàn viên để thực hiện các chức năng."
     };
     const whoKids = [
-      h("button", { class: "btn btn-ghost", type: "button", onclick: openChangePasswordModal }, "Đổi mật khẩu")
+      h("span",{class:"label",style:"color:var(--field-text)",text:"Bạn đang dùng trang với vai trò"}),
+      h("div",{class:"who"},
+        h("div",{class:"mini"},mini(badgeCode)),
+        h("div",{},
+          h("b",{text:(S.currentUser&&S.currentUser.hoTen ? S.currentUser.hoTen+" · " : "")+ROLE_LABEL[role.key]+(role.lop?" "+role.lop:"")}),
+          h("small",{text:descMap[role.key]||""})
+        )
+      )
+    ];
+    if (S.currentUser){
+      whoKids.push(h("div",{class:"row-btn",style:"margin-top:4px"},
+        role.key==="admin" ? h("a",{class:"btn btn-go",href:"#admin",style:"text-decoration:none"},"Mở Bảng điều khiển Admin") : null,
+        role.key==="codo" ? h("a",{class:"btn btn-go",href:"#tructuan",style:"text-decoration:none"},"Đánh giá trực tuần") : null,
+        h("button",{class:"btn btn-ghost",type:"button",onclick:openChangePasswordModal},"Đổi mật khẩu"),
+        h("button",{class:"btn btn-ghost",type:"button",onclick:doLogout},"Đăng xuất")
+      ));
+    }
+    const who=h("article",{class:"patch"},...whoKids);
+    box.append(who);
+    if (role.key==="viewer" && S.localMode) box.append(loginCard());
+    if (role.key!=="viewer"&&role.key!=="gvcn") box.append(myProfileCard());
+    if (role.key==="member" && !S.localMode) box.append(requestCard());
+    if (S.currentUser && role.key!=="admin" && window.DTDiem){ const td=DTDiem.theDiemCuaToi(); if (td) box.append(td); }
+    if (role.key==="codo") box.append(codoScoreCard());
+    if (role.key==="bithu") box.append(bithuScoreCard(role.lop), bithuMembersCard(role.lop));
+    if (role.key==="gvcn") box.append(gvcnConfirmCard(role.lop), classTrendCard(role.lop), bithuMembersCard(role.lop));
+    if (role.key==="bch"||role.key==="owner"||role.key==="admin") box.append(forgotRequestsCard(), propsCard(), requestsCard(), rolesCard());
+
+    function forgotRequestsCard() {
+      const cho = (S.forgotReqs || []).filter((r) => r.trangThai === "cho");
+      const card = h("article", { class: "patch", style: cho.length ? "border:2px solid var(--red)" : "" },
+        h("span", { class: "label", style: "color:var(--red)", text: "Thông báo bảo mật (" + cho.length + ")" }),
+        h("h3", { text: "Yêu cầu cấp lại mật khẩu" })
+      );
+
+      if (!cho.length) {
+        card.append(h("p", { class: "meter-note", text: "Hiện không có tài khoản nào báo quên mật khẩu." }));
+        return card;
+      }
+
+      cho.forEach((req) => {
+        const userObj = (S.users || []).find((u) => u.username === req.username);
+        const btnCap = h("button", {
+          class: "btn btn-go",
+          type: "button",
+          onclick: async () => {
+            if (!userObj) { toast("Không tìm thấy tài khoản " + req.username + " trong bảng users."); return; }
+            btnCap.disabled = true;
+            try {
+              const kq = await DTAuth.adminCapLaiMatKhau(userObj, req.id);
+              prompt(
+                "Đã cấp lại mật khẩu cho tài khoản " + kq.username + ".\nSao chép mật khẩu tạm dưới đây để gửi cho người dùng (hệ thống sẽ bắt họ đổi mật khẩu ngay khi đăng nhập):",
+                kq.matKhauTam
+              );
+              toast("Đã cấp lại mật khẩu cho " + kq.username + ".");
+            } catch (e) {
+              toast(DTAuth.loiTiengViet(e));
+              btnCap.disabled = false;
+            }
+          }
+        }, "Cấp lại mật khẩu");
+
+        const btnBo = h("button", {
+          class: "btn btn-ghost",
+          type: "button",
+          onclick: () => DTAuth.tuChoiYeuCauQuenMatKhau(req.id)
+        }, "Từ chối");
+
+        card.append(
+          h("div", { style: "padding:10px;border-radius:8px;background:rgba(200,16,46,.06);display:grid;gap:6px" },
+            h("b", { text: req.hoTen + " (" + req.username + ")" + (req.lop ? " — Lớp " + req.lop : "") }),
+            h("div", { class: "row-btn" }, btnCap, btnBo)
+          )
+        );
+      });
+      return card;
+    }
+  }
+
+  function renderAccount(){
+    const role=myRole(); const box=$("acct"); box.replaceChildren();
+    const chip=$("role-chip"); chip.hidden=false;
+    if (role.key==="viewer"){
+      chip.textContent="Đăng nhập · Khách";
+      chip.onclick = e => { if (S.localMode){ e.preventDefault(); openLoginModal(); } };
+    } else {
+      chip.textContent=ROLE_LABEL[role.key]+(role.lop?" "+role.lop:"");
+      chip.onclick = null;
+    }
+    const badgeCode = role.lop || ({owner:"ADMIN",bch:"BCH",admin:"ADMIN",codo:"CỜ ĐỎ",viewer:"KHÁCH"}[role.key]||"ĐV");
+    const descMap = {
+      owner:"Toàn quyền quản trị hệ thống, dữ liệu thi đua, trực tuần, bản tin và quản lý tài khoản.",
+      admin:"Quản trị Ban Chấp hành: quản lý lịch, điểm thi đua, trực tuần, bản tin, ảnh, duyệt phiếu chấm và tài khoản.",
+      bch:"Quản lý lịch, điểm, trực tuần, bản tin, ảnh và duyệt vai trò.",
+      codo:"Đội Cờ đỏ trực ban: chấm điểm nề nếp các chi đoàn theo tuần, đánh giá kết quả trực tuần và đăng ảnh minh chứng.",
+      bithu:"Gửi tự chấm điểm tuần và theo dõi đoàn viên chi đoàn mình.",
+      gvcn:"Xác nhận tự chấm của lớp chủ nhiệm trước khi Ban Chấp hành duyệt.",
+      member:"Đăng ký hoạt động và theo dõi hồ sơ cá nhân của mình.",
+      viewer:"Chế độ Khách (chỉ xem). Đăng nhập tài khoản Admin, Cờ đỏ hoặc Đoàn viên để thực hiện các chức năng."
+    };
+    const whoKids = [
+      h("button", { class: "btn btn-ghost", type: "button", onclick: openChangePasswordModal }, "Đổi mật khẩu"),
       h("span",{class:"label",style:"color:var(--field-text)",text:"Bạn đang dùng trang với vai trò"}),
       h("div",{class:"who"},
         h("div",{class:"mini"},mini(badgeCode)),
