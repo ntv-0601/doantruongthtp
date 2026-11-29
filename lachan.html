@@ -43,8 +43,11 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 .card h2{margin:0 0 8px;font:700 22px var(--f-disp)}
 .sub{color:var(--muted);margin:6px 0 14px;font-size:14px}
 .card input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid var(--line);background:#06101d;color:var(--fg);font:600 16px var(--f-body)}
-.btn{margin-top:12px;width:100%;padding:13px;border:0;border-radius:10px;background:var(--cyan);color:#04101e;font:700 17px var(--f-disp);letter-spacing:.06em;cursor:pointer}
-.btn.alt{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.btn{display:block;box-sizing:border-box;text-align:center;text-decoration:none;margin-top:12px;width:100%;padding:13px;border:0;border-radius:10px;background:var(--cyan);color:#04101e;font:700 17px var(--f-disp);letter-spacing:.06em;cursor:pointer}
+.btn.alt{margin-top:8px;background:transparent;color:var(--fg);border:1px solid var(--line)}
+.btn.alt:hover{border-color:var(--cyan);color:var(--cyan)}
+.home-link{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;width:max-content;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:700 13px var(--f-disp);color:var(--fg);text-decoration:none}
+.home-link:hover,.home-link:focus-visible{border-color:var(--cyan);color:var(--cyan);outline:none}
 .btn:focus-visible,.opt:focus-visible,#boost:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
 .guide{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;font-size:13px}
 .g{background:#081526;border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
@@ -82,6 +85,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 <canvas id="c"></canvas>
 
 <div class="hud tl">
+  <a class="home-link" href="index.html">← Trang chủ</a>
   <div class="chip">Dung lượng bảo mật <b id="score">10</b></div>
   <div class="chip timer">Thời gian <b id="timer">3:00</b></div>
   <div class="buffs" id="buffs"></div>
@@ -100,6 +104,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
     <p class="sub">Bạn là một lá chắn bảo mật. Thu gom gói dữ liệu để lớn lên, né bẫy lừa đảo, tránh mã độc và trả lời đúng câu hỏi an toàn mạng. Ván chơi dài 3 phút.</p>
     <input id="name" maxlength="16" placeholder="Tên của bạn (VD: Bin 10A1)" autocomplete="off">
     <button class="btn" id="play" type="button">VÀO CHƠI</button>
+    <a class="btn alt" href="index.html">← VỀ TRANG CHỦ</a>
     <div class="guide">
       <div class="g good"><b>Vật phẩm thật, nên nhặt</b>🔐 Xác thực 2 lớp: bất tử 8 giây<br>🔄 Cập nhật bản vá: chạy nhanh 8 giây<br>💾 Sao lưu: lần nhiễm mã độc tới không mất điểm<br>❓ Câu hỏi: trả lời đúng +25</div>
       <div class="g bad"><b>Bẫy, đọc nhãn để né</b>🎁 Quà miễn phí, 🔗 Link rút gọn lạ, 📶 Wi-Fi free, 📲 APK hack game, 🎰 Trúng thưởng. Dính bẫy mất 20% điểm.</div>
@@ -145,6 +150,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
     <b>Bài học rút ra trong ván này</b>
     <ul class="lessons" id="lessons"></ul>
     <button class="btn" id="again" type="button">CHƠI LẠI</button>
+    <a class="btn alt" href="index.html">← VỀ TRANG CHỦ</a>
   </div>
 </div>
 
