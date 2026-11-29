@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Khu Trò Chơi — Áo Xanh Đoàn Trường</title>
+  <style>
+    :root{
+      --field-deep:#0F4E86; --field:#1665AC; --on-field:#fff;
+      --paper:#F7F4EC; --patch:#FFFDF8; --ink:#152536; --muted:#566779;
+      --stitch:#B9C7D4; --r:14px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,sans-serif}
+    .top{background:var(--field-deep);color:var(--on-field);padding:12px 16px}
+    .top .wrap{max-width:980px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .back{color:#fff;text-decoration:none;font-weight:700;padding:8px 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,.35)}
+    .back:hover{background:rgba(255,255,255,.16)}
+    .wrap{max-width:980px;margin:auto;padding:28px 16px}
+    h1{margin:0 0 6px;font-size:1.8rem}
+    .sub{margin:0 0 24px;color:var(--muted)}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+    .card{background:var(--patch);border:1.5px dashed var(--stitch);border-radius:var(--r);padding:22px;display:flex;flex-direction:column;gap:10px}
+    .tag{align-self:flex-start;font-size:.78rem;font-weight:700;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:#E5F0FA;color:var(--field-deep)}
+    .card h2{margin:0;font-size:1.25rem}
+    .card p{margin:0;color:var(--muted);line-height:1.5;flex:1}
+    .play{display:inline-block;text-align:center;text-decoration:none;background:var(--field);color:#fff;font-weight:700;padding:11px 16px;border-radius:10px}
+    .play:hover{background:var(--field-deep)}
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap" style="padding:0">
+      <strong>Áo Xanh Đoàn Trường — Khu Trò Chơi</strong>
+      <a class="back" href="index.html">← Về trang chủ</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h1>Chọn thử thách</h1>
+    <p class="sub">Mỗi trò chơi mở ở màn hình riêng để trải nghiệm trọn vẹn và không làm rối trang chủ.</p>
+
+    <div class="grid">
+      <article class="card">
+        <span class="tag">Trò chơi 01</span>
+        <h2>Thoát bẫy</h2>
+        <p>Thử thách phản xạ và kiến thức tình huống dành cho đoàn viên.</p>
+        <a class="play" href="thoatbay.html">Vào chơi ngay</a>
+      </article>
+
+      <article class="card">
+        <span class="tag">Trò chơi 02</span>
+        <h2>Game 2 (Bí ẩn)</h2>
+        <p>Thử thách mới — bấm vào để khám phá luật chơi.</p>
+        <a class="play" href="game2.html">Khám phá ngay</a>
+      </article>
+    </div>
+  </main>
+</body>
+</html>
