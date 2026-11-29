@@ -1356,7 +1356,10 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
   function apDungPhien(hoSo){
     S.currentUser=hoSo;
     S.me=hoSo?hoSo.id:null;
-    if (hoSo) S.names[hoSo.id]=hoSo.hoTen||hoSo.username;
+    if (hoSo && hoSo.doiMatKhauLanDau === true) {
+      openFirstLoginChangeModal(hoSo);
+    }
+    
     S.admin=!!hoSo && ["admin","owner","bch"].includes(hoSo.role);
     S.isOwner=!!hoSo && hoSo.role==="owner";
     S.canWrite=hoSo?true:null;
@@ -1370,6 +1373,12 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
     const msg=h("div",{class:"msg"});
     const uIn=h("input",{id:"m-login-u",name:"username",required:true,placeholder:"Tên tài khoản do Ban Chấp hành cấp",autocomplete:"username"});
     const pIn=h("input",{id:"m-login-p",name:"password",type:"password",required:true,placeholder:"Nhập mật khẩu",autocomplete:"current-password"});
+    h("button", {
+  class: "mini-del",
+  type: "button",
+  style: "justify-self:start;padding:0;text-decoration:underline",
+  onclick: () => { closeLoginModal(); openForgotPasswordModal(uIn.value); }
+}, "Quên mật khẩu?")
     const close=h("button",{class:"btn btn-ghost",type:"button",onclick:closeLoginModal},"Đóng");
     const f=h("form",{class:"reg-form",style:"border:0;padding:0;margin:0"},
       h("label",{},"Tên đăng nhập",uIn),
@@ -1440,6 +1449,7 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
       viewer:"Chế độ Khách (chỉ xem). Đăng nhập tài khoản Admin, Cờ đỏ hoặc Đoàn viên để thực hiện các chức năng."
     };
     const whoKids = [
+      h("button", { class: "btn btn-ghost", type: "button", onclick: openChangePasswordModal }, "Đổi mật khẩu")
       h("span",{class:"label",style:"color:var(--field-text)",text:"Bạn đang dùng trang với vai trò"}),
       h("div",{class:"who"},
         h("div",{class:"mini"},mini(badgeCode)),
@@ -1466,6 +1476,55 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
     if (role.key==="bithu") box.append(bithuScoreCard(role.lop), bithuMembersCard(role.lop));
     if (role.key==="gvcn") box.append(gvcnConfirmCard(role.lop), classTrendCard(role.lop), bithuMembersCard(role.lop));
     if (role.key==="bch"||role.key==="owner"||role.key==="admin") box.append(propsCard(), requestsCard(), rolesCard());
+    function forgotRequestsCard() {
+  const cho = (S.forgotReqs || []).filter((r) => r.trangThai === "cho");
+  const card = h("article", { class: "patch", style: cho.length ? "border:2px solid var(--red)" : "" },
+    h("span", { class: "label", style: "color:var(--red)", text: "Thông báo bảo mật (" + cho.length + ")" }),
+    h("h3", { text: "Yêu cầu cấp lại mật khẩu" })
+  );
+
+  if (!cho.length) {
+    card.append(h("p", { class: "meter-note", text: "Hiện không có tài khoản nào báo quên mật khẩu." }));
+    return card;
+  }
+
+  cho.forEach((req) => {
+    const userObj = (S.users || []).find((u) => u.username === req.username);
+    const btnCap = h("button", {
+      class: "btn btn-go",
+      type: "button",
+      onclick: async () => {
+        if (!userObj) { toast("Không tìm thấy tài khoản " + req.username + " trong bảng users."); return; }
+        btnCap.disabled = true;
+        try {
+          const kq = await DTAuth.adminCapLaiMatKhau(userObj, req.id);
+          prompt(
+            "Đã cấp lại mật khẩu cho tài khoản " + kq.username + ".\nSao chép mật khẩu tạm dưới đây để gửi cho người dùng (hệ thống sẽ bắt họ đổi mật khẩu ngay khi đăng nhập):",
+            kq.matKhauTam
+          );
+          toast("Đã cấp lại mật khẩu cho " + kq.username + ".");
+        } catch (e) {
+          toast(DTAuth.loiTiengViet(e));
+          btnCap.disabled = false;
+        }
+      }
+    }, "Cấp lại mật khẩu");
+
+    const btnBo = h("button", {
+      class: "btn btn-ghost",
+      type: "button",
+      onclick: () => DTAuth.tuChoiYeuCauQuenMatKhau(req.id)
+    }, "Từ chối");
+
+    card.append(
+      h("div", { style: "padding:10px;border-radius:8px;background:rgba(200,16,46,.06);display:grid;gap:6px" },
+        h("b", { text: req.hoTen + " (" + req.username + ")" + (req.lop ? " — Lớp " + req.lop : "") }),
+        h("div", { class: "row-btn" }, btnCap, btnBo)
+      )
+    );
+  });
+  return card;
+}
   }
 
   /* ---------- Nghiệp vụ CỜ ĐỎ ---------- */
@@ -1883,6 +1942,15 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
         nut.disabled=false;
       });
     }
+    // Gắn vào nút #btn-migrate-pass trong khu vực Quản lý tài khoản
+if ($("btn-migrate-pass")) {
+  $("btn-migrate-pass").addEventListener("click", async () => {
+    try {
+      const kq = await DTAuth.capNhatDatabaseMatKhau();
+      toast("Đã cập nhật dữ liệu cho " + kq.daCapNhat + "/" + kq.tong + " tài khoản trên Firestore.");
+    } catch (e) { toast(DTAuth.loiTiengViet(e)); }
+  });
+}
     if ($("btn-export-json")){
       $("btn-export-json").addEventListener("click", ()=>{
         const cols = ["activities","diemtuan","news","registrations","phancong","vaitro","dexuat","xacnhan","yeucau","users"];
@@ -1989,6 +2057,7 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
     nghe(db.collection("dexuat"), "props");
     nghe(db.collection("xacnhan"), "confs");
     if (S.admin){
+      nghe(db.collection("quenMatKhau"), "forgotReqs");
       nghe(db.collection("users"), "users");
       nghe(db.collection("yeucau"), "requests");
       nghe(db.collection("checkIn"), "checkIns");
