@@ -198,15 +198,23 @@ svg.ic{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-wid
 
 /* ---------- thanh điều hướng ---------- */
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--field-deep)}
-.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--field-deep);color:var(--on-field)}
-.top .wrap{display:flex;align-items:center;gap:20px;padding-block:10px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none}
-.brand svg{width:30px;height:30px}
-.brand b{font:800 1.45rem/1 var(--font-num);letter-spacing:.02em;text-transform:uppercase}
-.nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
-.nav a{font:600 .95rem/1 var(--font-label);text-transform:uppercase;letter-spacing:.08em;text-decoration:none;padding:9px 12px;border-radius:999px;color:var(--on-field-2)}
-.nav a:hover{background:rgba(255,255,255,.12);color:var(--on-field)}
-@media (max-width:640px){.nav{margin-left:0;width:100%;overflow-x:auto;flex-wrap:nowrap}.nav a{white-space:nowrap}}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:25;background:var(--field-deep);color:var(--on-field)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:10px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;min-width:0}
+.brand svg{width:30px;height:30px;flex:none}
+.brand b{font:800 1.45rem/1 var(--font-num);letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.top-actions{display:flex;align-items:center;gap:8px;margin-left:auto;position:relative}
+.nav-wrap{position:relative}
+.nav-toggle{appearance:none;border:1.5px solid rgba(255,255,255,.32);background:rgba(255,255,255,.12);color:var(--on-field);cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:999px;font:700 .92rem/1 var(--font-label);text-transform:uppercase;letter-spacing:.08em;transition:background .18s}
+.nav-toggle:hover,.nav-wrap.open .nav-toggle{background:rgba(255,255,255,.22)}
+.nav-toggle .chev{width:15px;height:15px;transition:transform .2s}
+.nav-wrap.open .nav-toggle .chev{transform:rotate(180deg)}
+
+.nav{position:absolute;top:calc(100% + 10px);right:0;width:min(320px,calc(100vw - 32px));display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px;border-radius:var(--r);background:var(--patch);color:var(--ink);border:1.5px dashed var(--stitch);box-shadow:var(--shadow);opacity:0;visibility:hidden;transform:translateY(-8px) scale(.98);transform-origin:top right;pointer-events:none;transition:opacity .18s ease,transform .18s ease,visibility .18s}
+.nav-wrap.open .nav{opacity:1;visibility:visible;transform:translateY(0) scale(1);pointer-events:auto}
+.nav a{font:700 .92rem/1.2 var(--font-label);text-transform:uppercase;letter-spacing:.06em;text-decoration:none;padding:10px 12px;border-radius:8px;color:var(--ink);background:var(--paper);border:1px solid var(--line);transition:background .15s,color .15s}
+.nav a:hover{background:var(--field);color:#fff;border-color:var(--field)}
 
 /* ---------- mặt trước: dải áo ---------- */
 .hero{background:var(--field);color:var(--on-field);position:relative;overflow:hidden}
@@ -492,20 +500,30 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
       <svg viewBox="0 0 200 220" aria-hidden="true"><use href="#shirt" fill="#fff"/><text x="100" y="140" text-anchor="middle" font-family="Big Shoulders Display, sans-serif" font-weight="900" font-size="84" fill="#0F4E86">Đ</text></svg>
       <b>Áo Xanh Đoàn Trường</b>
     </a>
-    <nav class="nav" aria-label="Các phần">
-      <a href="#tructuan">Trực tuần</a>
-      <a href="#lich">Lịch hoạt động</a>
-      <a href="#diemdanh">Điểm danh</a>
-      <a href="#thoatbay">Thoát bẫy</a>
-      <a href="#thidua">Thi đua</a>
-      <a href="#bantin">Bản tin</a>
-      <a href="#album">Album</a>
-      <a href="#guongmat">Gương mặt</a>
-    </nav>
-    <a class="role-chip" id="role-chip" href="#taikhoan" hidden>Khách</a>
+    <div class="top-actions">
+      <a class="role-chip" id="role-chip" href="#taikhoan" hidden>Khách</a>
+      <div class="nav-wrap" id="nav-wrap">
+        <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav">
+          <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <span>Danh mục</span>
+          <svg class="ic chev" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <nav class="nav" id="main-nav" aria-label="Các phần">
+          <a href="#tructuan">Trực tuần</a>
+          <a href="#lich">Lịch hoạt động</a>
+          <a href="#diemdanh">Điểm danh</a>
+          <a href="#thoatbay">Thoát bẫy</a>
+          <a href="#game2">Game 2</a>
+          <a href="#thidua">Thi đua</a>
+          <a href="#bantin">Bản tin</a>
+          <a href="#album">Album</a>
+          <a href="#guongmat">Gương mặt</a>
+          <a href="#taikhoan">Tài khoản</a>
+        </nav>
+      </div>
+    </div>
   </div>
 </header>
-
 <main id="top">
   <section class="hero" aria-labelledby="hero-title">
     <div class="wrap">
