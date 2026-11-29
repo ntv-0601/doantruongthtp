@@ -1519,22 +1519,28 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
     );
     f.addEventListener("submit",async e=>{
       e.preventDefault();
-      if (newIn.value.length<6){ msg.textContent="Mật khẩu mới phải có ít nhất 6 ký tự."; return; }
-      if (newIn.value!==reIn.value){ msg.textContent="Hai lần nhập mật khẩu mới chưa khớp."; return; }
+      const mkMoi = newIn.value.trim();
+      const mkLai = reIn.value.trim();
+      if (mkMoi.length < 6){ msg.textContent="Mật khẩu mới cần ít nhất 6 ký tự."; return; }
+      if (mkMoi !== mkLai){ msg.textContent="Hai lần nhập mật khẩu mới chưa khớp."; return; }
       const btn=f.querySelector('button[type="submit"]'); btn.disabled=true; msg.textContent="Đang lưu mật khẩu mới…";
       try{
-        if (window.DTAuth && typeof DTAuth.doiMatKhauLanDau==="function"){
-          await DTAuth.doiMatKhauLanDau(newIn.value);
-        } else {
-          await firebase.auth().currentUser.updatePassword(newIn.value);
-          await S.db.doc("users/"+hoSo.id).update({doiMatKhauLanDau:false});
-        }
-        if (S.currentUser) S.currentUser.doiMatKhauLanDau=false;
+        const user = firebase.auth().currentUser;
+        if (!user) throw new Error("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.");
+        await user.updatePassword(mkMoi);
+        await S.db.doc("users/" + hoSo.id).update({ doiMatKhauLanDau: false });
+        if (S.currentUser) S.currentUser.doiMatKhauLanDau = false;
         $("first-login-modal")?.remove();
-        toast("Đã cập nhật mật khẩu mới. Chào mừng bạn!");
+        toast("Đã cập nhật mật khẩu mới thành công!");
       }catch(err){
         btn.disabled=false;
-        msg.textContent=(window.DTAuth && DTAuth.loiTiengViet)?DTAuth.loiTiengViet(err):"Chưa đổi được mật khẩu. Hãy đăng xuất và đăng nhập lại rồi thử lại.";
+        if (err && err.code === "auth/requires-recent-login") {
+          msg.textContent = "Phiên đăng nhập đã quá lâu. Bấm Đăng xuất, đăng nhập lại rồi đổi mật khẩu ngay.";
+        } else if (err && err.code && window.DTAuth && DTAuth.loiTiengViet) {
+          msg.textContent = DTAuth.loiTiengViet(err);
+        } else {
+          msg.textContent = (err && err.message) || "Chưa đổi được mật khẩu. Thử đăng xuất và đăng nhập lại.";
+        }
       }
     });
     const backdrop=h("div",{id:"first-login-modal",class:"modal-backdrop",role:"dialog","aria-modal":"true"},
@@ -1547,7 +1553,6 @@ footer b{font:800 1.2rem var(--font-num);text-transform:uppercase;color:var(--in
     document.body.append(backdrop);
     setTimeout(()=>newIn.focus(),30);
   }
-
   function loginCard(){
     const card=h("article",{class:"patch"},
       h("span",{class:"label",style:"color:var(--field-text)",text:"Cổng đăng nhập"}),
